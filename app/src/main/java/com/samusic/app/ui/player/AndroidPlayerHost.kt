@@ -20,6 +20,7 @@ import com.samusic.app.data.canvas.CanvasRepository
 import com.samusic.app.data.listentogether.ListenTogether
 import com.samusic.app.data.lyrics.LyricLine
 import com.samusic.app.data.lyrics.LyricsTranslation
+import com.samusic.app.data.YtMusicRepository
 import com.samusic.app.data.model.Song
 import com.samusic.app.data.settings.AppSettings
 import com.samusic.app.data.settings.LastPlayerScreen
@@ -80,6 +81,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
+        override val videoBackdrop get() = AppSettings.videoBackdrop
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
@@ -142,6 +144,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
         AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
+
+    override suspend fun backdropVideoFor(song: Song): String? =
+        YtMusicRepository.resolveVideo(song)?.videoId
+
+    override fun setBackdropVideo(audioId: String?, videoId: String?) =
+        MusicVideoEngine.setBackdrop(audioId, videoId)
 
     override fun showsMusicVideoPicture(videoId: String): Boolean = MusicOnlyPlayback.showsPicture(videoId)
 

@@ -85,6 +85,16 @@ interface PlayerHost {
     @Composable
     fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) = Unit
 
+    /**
+     * The music video that can stand behind [song]'s cover — the other half of
+     * its Song/Video pair — or null when there is none. Settles quietly: a miss
+     * leaves the cover as it was.
+     */
+    suspend fun backdropVideoFor(song: Song): String? = null
+
+    /** Tells the picture engine which video to play silently behind [audioId], or none. */
+    fun setBackdropVideo(audioId: String?, videoId: String?) = Unit
+
     /** Whether [videoId] shows its picture, rather than playing as audio by the listener's choice. */
     fun showsMusicVideoPicture(videoId: String): Boolean = true
 
@@ -226,6 +236,8 @@ internal fun MusicVideoSurface(
     onRenderedChanged: (Boolean) -> Unit = {},
 ) = PlayerPlatform.host.MusicVideo(videoId, fit, onRenderedChanged, modifier)
 
+private val BackdropOff = MutableStateFlow(false)
+
 private val NoWatch = MutableStateFlow(WatchOutputUi())
 
 /** What the output drawer needs to draw the watch's row. */
@@ -266,6 +278,8 @@ interface PlayerSettingsSource {
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
+    /** Whether a song with no canvas borrows its YouTube video as the player's backdrop. */
+    val videoBackdrop: StateFlow<Boolean> get() = BackdropOff
     val fullBleedArtwork: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>

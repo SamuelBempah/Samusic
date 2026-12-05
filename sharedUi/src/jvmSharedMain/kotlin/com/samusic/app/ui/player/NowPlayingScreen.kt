@@ -1505,6 +1505,30 @@ fun NowPlayingScreen(
         animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "sleeveCollapse",
     )
+    // The YouTube video behind a song that has no canvas: found through the
+    // song's own Song/Video pair, played silently and in step with the audio,
+    // and faded in over the cover once its first frame is on screen. Until then
+    // — and whenever it can't be had — the cover stays exactly as it was.
+    val videoBackdropOn by PlayerSettings.videoBackdrop.collectAsStateWithLifecycle()
+    val backdropMetered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
+    val backdropCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
+    val backdropWanted = videoBackdropOn && !videoMode && !song.isVideo && canvas == null &&
+        !sideways && (backdropMetered != true || backdropCellular)
+    var backdropVideoId by remember(song.videoId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(song.videoId, backdropWanted) {
+        backdropVideoId = if (backdropWanted) PlayerPlatform.host.backdropVideoFor(song) else null
+    }
+    DisposableEffect(song.videoId, backdropVideoId) {
+        PlayerPlatform.host.setBackdropVideo(song.videoId, backdropVideoId)
+        onDispose { PlayerPlatform.host.setBackdropVideo(null, null) }
+    }
+    var backdropRendered by remember(backdropVideoId) { mutableStateOf(false) }
+    val backdropFade by animateFloatAsState(
+        targetValue = if (backdropRendered && backdropVideoId != null && !lyricsOpen && !queueOpen) 1f else 0f,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "videoBackdropFade",
+    )
+
     // A queue tap/drag already owns a 420ms progress value. Reusing it avoids
     // driving this large layout from two independent animations on every frame.
     // Lyrics retain the ordinary collapse animation; switching queue -> lyrics
@@ -2095,6 +2119,9 @@ fun NowPlayingScreen(
     // The rest of the player gets out of the way a little ahead of the artwork,
     // so the cover lands on the bar rather than on a ghost of the player.
     val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    // How much of the sleeve the video backdrop has taken over: it gives the cover
+    // back as the player collapses into lyrics or the queue and as the sheet docks.
+    val backdropShown: () -> Float = { backdropFade * (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
     val clipTransitionAlpha: () -> Float = { (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
 
     // The clip's own frame, standing in for it while the sleeve moves — so
@@ -2809,6 +2836,15 @@ fun NowPlayingScreen(
                         Modifier
                             .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
                             .graphicsLayer { alpha = fullArtworkBackdropAlpha },
+                    )
+                }
+
+                if (backdropVideoId != null && !sideways) {
+                    VideoBackdropLayer(
+                        videoId = backdropVideoId!!,
+                        shown = backdropShown,
+                        onRendered = { backdropRendered = it },
+                        modifier = Modifier.align(Alignment.TopStart),
                     )
                 }
 
@@ -3737,7 +3773,8 @@ fun NowPlayingScreen(
                                         // picture box stands in, still frame first.
                                         // The sleeve is only the collapsed header's
                                         // thumbnail, and what flies to the mini player.
-                                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f))
+                                        (if (!videoMode || docking()) 1f else (p() * 2f - 1f).coerceIn(0f, 1f)) *
+                                        (1f - backdropShown())
                                 }
                                 .graphicsLayer {
                                     val shown = sleeveShown()
@@ -4764,4 +4801,46 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
     }
     onHold(false)
     onSettle(open)
+}
+
+
+/**
+ * The song's video as the top of the player: edge to edge and cropped, dark
+ * at the very top for the status bar and dissolving into the backdrop's own
+ * colours towards the bottom, the way the cover's banner does. Fully
+ * transparent until a frame has landed, so the cover is what shows meanwhile.
+ */
+@Composable
+private fun VideoBackdropLayer(
+    videoId: String,
+    shown: () -> Float,
+    onRendered: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .fillMaxHeight(0.62f)
+            .graphicsLayer {
+                alpha = shown()
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent),
+                )
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+    ) {
+        MusicVideoSurface(
+            videoId = videoId,
+            fit = false,
+            onRenderedChanged = onRendered,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }

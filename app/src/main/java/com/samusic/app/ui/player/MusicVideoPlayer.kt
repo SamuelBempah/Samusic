@@ -321,27 +321,46 @@ object MusicVideoEngine {
         }
     }
 
-    /** The track the picture should be of: the controller's, when it is a music video. */
-    private fun wanted(): Song? {
+    /** The audio track and the music video that plays silently behind its cover. */
+    private var backdrop: Pair<String, String>? = null
+
+    /** Whether the picture on screen is a backdrop for an audio track, not the track's own video. */
+    private var loadedIsBackdrop = false
+
+    /**
+     * Sets (or clears, with nulls) the video that stands behind [audioId]'s
+     * cover. The engine plays it only while [audioId] is what's playing.
+     */
+    fun setBackdrop(audioId: String?, videoId: String?) {
+        val next = if (audioId != null && videoId != null) audioId to videoId else null
+        if (backdrop == next) return
+        backdrop = next
+        refresh()
+    }
+
+    /** The video the picture should be of: the playing music video, or a backdrop for the audio. */
+    private fun wantedId(): String? {
         val song = controller?.currentMediaItem?.toSong() ?: return null
-        return song.takeIf {
-            it.isVideo && it.videoId !in noPicture && MusicOnlyPlayback.showsPicture(it.videoId)
+        if (song.isVideo) {
+            return song.videoId.takeIf { it !in noPicture && MusicOnlyPlayback.showsPicture(it) }
         }
+        val pair = backdrop ?: return null
+        return pair.second.takeIf { pair.first == song.videoId && it !in noPicture }
     }
 
     private fun refresh() {
-        val song = if (surfaces.isEmpty()) null else wanted()
-        if (song == null) {
+        val id = if (surfaces.isEmpty()) null else wantedId()
+        if (id == null) {
             // The picture is kept through the grace period after its last
             // surface goes; a track change to one with none drops it now.
-            if (surfaces.isNotEmpty() || wanted()?.videoId != loadedId) unload()
+            if (surfaces.isNotEmpty() || wantedId() != loadedId) unload()
             return
         }
-        if (song.videoId == loadedId) {
+        if (id == loadedId) {
             startSync()
             return
         }
-        load(song.videoId)
+        load(id)
     }
 
     /**
@@ -400,6 +419,7 @@ object MusicVideoEngine {
     private fun load(videoId: String) {
         unload()
         loadedId = videoId
+        loadedIsBackdrop = controller?.currentMediaItem?.toSong()?.let { !it.isVideo } == true
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
@@ -439,7 +459,7 @@ object MusicVideoEngine {
             if (stream.aspect > 0f) _aspect.value = stream.aspect
             _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
             loadedProfile = stream.profileId
-            val start = controller?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val start = audioPosition(controller)
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
             exo.prepare()
@@ -491,7 +511,7 @@ object MusicVideoEngine {
         val exo = player ?: return
         if (loadedId == null || exo.playbackState == Player.STATE_IDLE || exo.playbackState == Player.STATE_ENDED) return
         val speed = audio.playbackParameters.speed
-        val audioPos = audio.currentPosition
+        val audioPos = audioPosition(audio)
         val now = System.currentTimeMillis()
         if (!audio.isPlaying) {
             exo.playWhenReady = false
@@ -510,6 +530,18 @@ object MusicVideoEngine {
         // Catch up (or wait) over about a second, rather than jumping.
         val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
         setSpeed(exo, speed * (1f + nudge))
+    }
+
+    /**
+     * Where the picture should be: the audio's moment, carried through YouTube's
+     * own alignment of the two cuts when the picture is a different video's.
+     */
+    private fun audioPosition(audio: Player?): Long {
+        val pos = audio?.currentPosition?.coerceAtLeast(0L) ?: return 0L
+        if (!loadedIsBackdrop) return pos
+        val pair = backdrop ?: return pos
+        val map = com.samusic.app.data.YtMusicRepository.versionTimeMap(pair.first, pair.second)
+        return map?.map(pos) ?: pos
     }
 
     private fun seek(exo: ExoPlayer, positionMs: Long) {

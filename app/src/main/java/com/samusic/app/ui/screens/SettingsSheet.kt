@@ -259,6 +259,7 @@ fun SettingsScreen(
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val videoBackdrop by AppSettings.videoBackdrop.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val signatureApiEnabled by AppSettings.signatureApiEnabled.collectAsStateWithLifecycle()
     val signatureApiUrl by AppSettings.signatureApiUrl.collectAsStateWithLifecycle()
@@ -1394,6 +1395,21 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
+                )
+            }
+            val videoBackdropTitle = stringResource(R.string.video_backdrop)
+            row(videoBackdropTitle, "video", "youtube", "cover", "backdrop") {
+                SettingsRow(
+                    icon = SfIcons.Video,
+                    title = videoBackdropTitle,
+                    subtitle = stringResource(R.string.video_backdrop_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = videoBackdrop,
+                            onCheckedChange = AppSettings::setVideoBackdrop,
+                        )
+                    },
+                    onClick = { AppSettings.setVideoBackdrop(!videoBackdrop) },
                 )
             }
             // Reads as part of the Animated cover art option above it, not
