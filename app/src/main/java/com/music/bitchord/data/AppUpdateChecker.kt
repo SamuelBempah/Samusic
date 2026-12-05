@@ -77,6 +77,9 @@ object AppUpdateChecker {
     private var downloadCancelled = false
 
     suspend fun check() = withContext(Dispatchers.IO) {
+        // Samusic is a personal build: never offer the upstream app's releases.
+        return@withContext
+        @Suppress("UNREACHABLE_CODE")
         runCatching {
             val request = Request.Builder().url(LATEST_RELEASE_URL).build()
             val body = Http.client.newCall(request).execute().use { response ->
