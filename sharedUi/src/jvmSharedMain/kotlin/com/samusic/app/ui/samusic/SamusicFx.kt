@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
@@ -240,7 +241,7 @@ fun ConfettiBurst(trigger: Int, modifier: Modifier = Modifier) {
             val y = origin.y + (p[1] * secs + 900f * secs * secs) * density * 0.55f
             val alpha = (1f - t * t).coerceIn(0f, 1f)
             val color = Color(CONFETTI[p[5].toInt()]).copy(alpha = alpha)
-            androidx.compose.ui.graphics.drawscope.rotate(p[2] + p[3] * secs, Offset(x, y)) {
+            rotate(p[2] + p[3] * secs, Offset(x, y)) {
                 drawRect(color, Offset(x - p[4] * density / 2f, y - p[4] * density / 4f), Size(p[4] * density, p[4] * density / 2f))
             }
         }
