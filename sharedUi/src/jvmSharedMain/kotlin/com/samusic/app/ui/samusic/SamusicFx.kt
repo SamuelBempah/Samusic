@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,8 +157,10 @@ fun MadeWithLove(version: String, modifier: Modifier = Modifier) {
     )
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val uriHandler = LocalUriHandler.current
+    var burst by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+    ConfettiBurst(burst, Modifier.matchParentSize())
     Column(
-        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -173,10 +176,12 @@ fun MadeWithLove(version: String, modifier: Modifier = Modifier) {
                 "♥",
                 color = MaterialTheme.colorScheme.tertiary,
                 fontSize = 18.sp,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = beat
-                    scaleY = beat
-                },
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = beat
+                        scaleY = beat
+                    }
+                    .clickable { burst++ },
             )
             Text(" by ", style = MaterialTheme.typography.bodyMedium, color = muted)
             Text(
@@ -185,6 +190,59 @@ fun MadeWithLove(version: String, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.clickable { uriHandler.openUri("https://github.com/SamuelBempah") },
             )
+        }
+    }
+    }
+}
+
+
+private val CONFETTI = listOf(0xFFFF7A3D, 0xFFF3EDE2, 0xFF7BE0C3, 0xFFFF6B9A, 0xFFF0DDB0, 0xFF4FC3FF)
+
+/** Lets the app supply the Home header (greeting, streak, goal) to the shared Home screen. */
+val LocalSamusicHomeHeader = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * A burst of confetti from the middle of its box whenever [trigger] goes up.
+ * One animated clock drives every particle; nothing runs between bursts.
+ */
+@Composable
+fun ConfettiBurst(trigger: Int, modifier: Modifier = Modifier) {
+    val clock = remember { androidx.compose.animation.core.Animatable(1f) }
+    val particles = remember(trigger) {
+        val rnd = kotlin.random.Random(trigger * 7919 + 13)
+        List(90) {
+            val angle = rnd.nextFloat() * (2f * Math.PI.toFloat())
+            val speed = 260f + rnd.nextFloat() * 620f
+            floatArrayOf(
+                kotlin.math.cos(angle) * speed,
+                kotlin.math.sin(angle) * speed - 380f,
+                rnd.nextFloat() * 360f,
+                (rnd.nextFloat() - 0.5f) * 900f,
+                6f + rnd.nextFloat() * 8f,
+                rnd.nextInt(CONFETTI.size).toFloat(),
+            )
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(trigger) {
+        if (trigger > 0) {
+            clock.snapTo(0f)
+            clock.animateTo(1f, tween(2000, easing = LinearEasing))
+        }
+    }
+    Canvas(modifier) {
+        val t = clock.value
+        if (t >= 1f) return@Canvas
+        val secs = t * 2f
+        val origin = Offset(size.width / 2f, size.height * 0.4f)
+        val density = this.density
+        particles.forEach { p ->
+            val x = origin.x + p[0] * secs * density * 0.55f
+            val y = origin.y + (p[1] * secs + 900f * secs * secs) * density * 0.55f
+            val alpha = (1f - t * t).coerceIn(0f, 1f)
+            val color = Color(CONFETTI[p[5].toInt()]).copy(alpha = alpha)
+            androidx.compose.ui.graphics.drawscope.rotate(p[2] + p[3] * secs, Offset(x, y)) {
+                drawRect(color, Offset(x - p[4] * density / 2f, y - p[4] * density / 4f), Size(p[4] * density, p[4] * density / 2f))
+            }
         }
     }
 }

@@ -436,8 +436,12 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
-        // After setContent has put the app in place: the splash goes on top.
-        window.decorView.post { showLaunchIntro() }
+        com.samusic.app.ui.samusic.SamusicPrefs.init(this)
+        // After setContent has put the app in place: the splash and the overlay go on top.
+        window.decorView.post {
+            showOverlayLayer()
+            showLaunchIntro()
+        }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -473,7 +477,9 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val homeHeader = remember<@Composable () -> Unit> { { com.samusic.app.ui.samusic.SamusicHomeHeader() } }
                 CompositionLocalProvider(
+                    com.samusic.app.ui.samusic.LocalSamusicHomeHeader provides homeHeader,
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
@@ -538,6 +544,24 @@ class MainActivity : AppCompatActivity() {
      * running a second tap on the widget does not rebuild anything — it arrives
      * here, and [onCreate] never runs again.
      */
+    /** Night tint and the track banner: a touch-transparent compose layer over the whole app. */
+    private fun showOverlayLayer() {
+        val view = androidx.compose.ui.platform.ComposeView(this)
+        view.setContent {
+            val palette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
+            SamusicTheme(darkTheme = true, palette = palette) {
+                com.samusic.app.ui.samusic.SamusicOverlay()
+            }
+        }
+        addContentView(
+            view,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+    }
+
     /** The cold-start splash: a compose layer over the app that removes itself when it ends. */
     private fun showLaunchIntro() {
         if (launchIntroShown || AppSettings.reduceAnimation.value) return
@@ -1158,6 +1182,7 @@ private fun SamusicApp(
     val controller = rememberMediaController()
     val shakeToSkip by AppSettings.shakeToSkip.collectAsStateWithLifecycle()
     com.samusic.app.ui.samusic.ShakeToSkip(enabled = shakeToSkip) { controller?.seekToNextMediaItem() }
+    com.samusic.app.ui.samusic.SamusicPlaybackEffects(controller)
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].

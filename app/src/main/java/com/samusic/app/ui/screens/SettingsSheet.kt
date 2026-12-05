@@ -268,6 +268,11 @@ fun SettingsScreen(
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val samusicPalette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
     val shakeToSkip by AppSettings.shakeToSkip.collectAsStateWithLifecycle()
+    val trackBanner by com.samusic.app.ui.samusic.SamusicPrefs.trackBanner.collectAsStateWithLifecycle()
+    val headphonesAutoplay by com.samusic.app.ui.samusic.SamusicPrefs.headphonesAutoplay.collectAsStateWithLifecycle()
+    val smartRewind by com.samusic.app.ui.samusic.SamusicPrefs.smartRewind.collectAsStateWithLifecycle()
+    val nightTint by com.samusic.app.ui.samusic.SamusicPrefs.nightTint.collectAsStateWithLifecycle()
+    val dailyGoal by com.samusic.app.ui.samusic.SamusicPrefs.goalMinutes.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -1304,6 +1309,59 @@ fun SettingsScreen(
                         IosSwitch(checked = shakeToSkip, onCheckedChange = AppSettings::setShakeToSkip)
                     },
                     onClick = { AppSettings.setShakeToSkip(!shakeToSkip) },
+                )
+            }
+            row("Track change banner", "banner", "now playing", "toast", "notification") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Track change banner",
+                    subtitle = "A pill drops from the top whenever the song changes",
+                    trailing = { IosSwitch(checked = trackBanner, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setTrackBanner) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setTrackBanner(!trackBanner) },
+                )
+            }
+            row("Auto-play on headphones", "headphones", "bluetooth", "autoplay", "connect") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Auto-play on headphones",
+                    subtitle = "Start the music when headphones or a Bluetooth speaker connect",
+                    trailing = { IosSwitch(checked = headphonesAutoplay, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setHeadphonesAutoplay) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setHeadphonesAutoplay(!headphonesAutoplay) },
+                )
+            }
+            row("Smart rewind", "rewind", "resume", "pause", "back") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Smart rewind",
+                    subtitle = "After a long pause, resume three seconds earlier so you never miss a beat",
+                    trailing = { IosSwitch(checked = smartRewind, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setSmartRewind) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setSmartRewind(!smartRewind) },
+                )
+            }
+            row("Night tint", "night", "warm", "tint", "filter", "eyes") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = "Night tint",
+                    subtitle = "A warm amber wash over the app, easier on the eyes after dark",
+                )
+                SegmentedControl(
+                    options = listOf("Off", "After dark", "Always"),
+                    selectedIndex = nightTint.coerceIn(0, 2),
+                    onSelect = { com.samusic.app.ui.samusic.SamusicPrefs.setNightTint(it) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Daily listening goal", "goal", "streak", "minutes", "daily") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = "Daily listening goal",
+                    subtitle = "Fill the ring on Home; hit it for confetti",
+                )
+                SegmentedControl(
+                    options = listOf("15 min", "30 min", "1 hr", "2 hr"),
+                    selectedIndex = listOf(15, 30, 60, 120).indexOf(dailyGoal).coerceAtLeast(0),
+                    onSelect = { com.samusic.app.ui.samusic.SamusicPrefs.setGoalMinutes(listOf(15, 30, 60, 120)[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val playerThemeTitle = stringResource(R.string.player_theme)

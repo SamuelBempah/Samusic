@@ -488,7 +488,12 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
-        com.samusic.app.ui.samusic.SamusicGreeting(name = "Samuel", modifier = Modifier.padding(bottom = 6.dp))
+        val homeHeader = com.samusic.app.ui.samusic.LocalSamusicHomeHeader.current
+        if (homeHeader != null) {
+            homeHeader()
+        } else {
+            com.samusic.app.ui.samusic.SamusicGreeting(name = "Samuel", modifier = Modifier.padding(bottom = 6.dp))
+        }
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
         //     text = title,
