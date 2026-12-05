@@ -134,6 +134,8 @@ fun OnboardingScreen(
             driftMillis = 6_000,
             colorFadeMillis = MESH_CYCLE_MILLIS,
         )
+        // Music videos drift through behind the gradient, which tints them.
+        WelcomeVideoBackdrop(Modifier.fillMaxSize())
         // The mesh carries its own light scrim for a player's controls; two
         // full-width buttons and a paragraph want the foot of it a shade deeper.
         Box(

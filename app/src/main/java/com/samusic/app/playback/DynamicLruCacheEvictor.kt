@@ -54,6 +54,20 @@ class DynamicLruCacheEvictor(
     private val headBudgetBytes: Long = DEFAULT_HEAD_BUDGET_BYTES,
 ) : CacheEvictor {
 
+    /**
+     * Songs the listener plays on heavy rotation. Their spans are the last to
+     * go: eviction takes everything else first, and only reaches these when
+     * nothing else is left, so the ceiling still holds.
+     */
+    @Volatile var keptIds: Set<String> = emptySet()
+
+    private fun kept(span: CacheSpan): Boolean {
+        val ids = keptIds
+        if (ids.isEmpty()) return false
+        val key = span.key
+        return !key.endsWith("#watch") && key.substringBefore('#') in ids
+    }
+
     private val leastRecentlyUsed = TreeSet<CacheSpan>(::compare)
 
     /**
@@ -112,17 +126,29 @@ class DynamicLruCacheEvictor(
 
     private fun evictCache(cache: Cache, requiredSpace: Long) {
         while (currentSize + requiredSpace > maxBytes) {
-            if (leastRecentlyUsed.isNotEmpty()) {
-                cache.removeSpan(leastRecentlyUsed.first())
+            val victim = leastRecentlyUsed.firstOrNull { !kept(it) }
+            if (victim != null) {
+                cache.removeSpan(victim)
                 continue
             }
-            // Nothing left but protected heads. Releasing the oldest back to
+            // Nothing evictable but protected heads. Releasing the oldest back to
             // ordinary LRU is what stops the exemption from becoming a way to
-            // wedge the cache above its own ceiling: the loop then evicts it on
-            // the next pass like any other span.
-            val oldest = protectedHeads.pollFirst() ?: return
-            protectedSize -= oldest.length
-            leastRecentlyUsed.add(oldest)
+            // wedge the cache above its own ceiling.
+            val head = protectedHeads.firstOrNull { !kept(it) }
+            if (head != null) {
+                protectedHeads.remove(head)
+                protectedSize -= head.length
+                leastRecentlyUsed.add(head)
+                continue
+            }
+            // Only songs on heavy rotation remain: the ceiling wins.
+            val last = leastRecentlyUsed.firstOrNull() ?: run {
+                val h = protectedHeads.pollFirst() ?: return
+                protectedSize -= h.length
+                leastRecentlyUsed.add(h)
+                h
+            }
+            cache.removeSpan(last)
         }
     }
 

@@ -274,6 +274,11 @@ fun SettingsScreen(
     val smartRewind by com.samusic.app.ui.samusic.SamusicPrefs.smartRewind.collectAsStateWithLifecycle()
     val nightTint by com.samusic.app.ui.samusic.SamusicPrefs.nightTint.collectAsStateWithLifecycle()
     val dailyGoal by com.samusic.app.ui.samusic.SamusicPrefs.goalMinutes.collectAsStateWithLifecycle()
+    val offlineBackups by com.samusic.app.ui.samusic.SamusicPrefs.offlineBackups.collectAsStateWithLifecycle()
+    val keptSongs by com.samusic.app.ui.samusic.SamusicPrefs.keptCount.collectAsStateWithLifecycle()
+    val breakReminder by com.samusic.app.ui.samusic.SamusicPrefs.breakReminder.collectAsStateWithLifecycle()
+    val hapticTick by com.samusic.app.ui.samusic.SamusicPrefs.hapticTick.collectAsStateWithLifecycle()
+    val streakFreeze by com.samusic.app.ui.samusic.SamusicPrefs.streakFreeze.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -1363,6 +1368,42 @@ fun SettingsScreen(
                     selectedIndex = listOf(15, 30, 60, 120).indexOf(dailyGoal).coerceAtLeast(0),
                     onSelect = { com.samusic.app.ui.samusic.SamusicPrefs.setGoalMinutes(listOf(15, 30, 60, 120)[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Offline backups", "offline", "cache", "favourites", "backup") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = "Offline backups",
+                    subtitle = if (keptSongs > 0) "Your $keptSongs most-played songs are kept on this phone, so they still play without a connection" else "Songs you play a lot are kept on this phone so they still play without a connection",
+                    trailing = { IosSwitch(checked = offlineBackups, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setOfflineBackups) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setOfflineBackups(!offlineBackups) },
+                )
+            }
+            row("Streak freeze", "streak", "freeze", "forgive") {
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = "Streak freeze",
+                    subtitle = "One missed day a week won't break your streak",
+                    trailing = { IosSwitch(checked = streakFreeze, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setStreakFreeze) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setStreakFreeze(!streakFreeze) },
+                )
+            }
+            row("Break reminder", "break", "reminder", "hours", "health") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Break reminder",
+                    subtitle = "A gentle nudge after two hours of listening without a pause",
+                    trailing = { IosSwitch(checked = breakReminder, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setBreakReminder) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setBreakReminder(!breakReminder) },
+                )
+            }
+            row("Haptic track tick", "haptic", "vibration", "tick", "track") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Haptic track tick",
+                    subtitle = "A small tick when the next song starts",
+                    trailing = { IosSwitch(checked = hapticTick, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setHapticTick) },
+                    onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setHapticTick(!hapticTick) },
                 )
             }
             val playerThemeTitle = stringResource(R.string.player_theme)

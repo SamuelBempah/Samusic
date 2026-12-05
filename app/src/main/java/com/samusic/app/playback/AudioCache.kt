@@ -85,6 +85,11 @@ object AudioCache {
      */
     private val evictor = DynamicLruCacheEvictor(AppSettings.DEFAULT_CACHE_LIMIT_BYTES)
 
+    /** Songs spared by eviction because the listener plays them a lot — offline backups. */
+    fun setKeptSongs(ids: Set<String>) {
+        evictor.keptIds = ids
+    }
+
     /**
      * How much of the next track to fetch. About 50 seconds at 160kbps — long
      * enough that playback starts instantly and keeps going while the rest

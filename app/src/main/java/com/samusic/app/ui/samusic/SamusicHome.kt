@@ -18,11 +18,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -180,6 +187,8 @@ private fun CardColumn(content: @Composable () -> Unit) {
             .clip(shape)
             .background(scheme.surface)
             .border(1.dp, scheme.outline, shape)
+            .heightIn(max = 640.dp)
+            .verticalScroll(rememberScrollState())
             .padding(22.dp),
     ) { content() }
 }
@@ -273,6 +282,107 @@ private fun HeatmapDialog(stats: SamusicPrefs.Stats, onDismiss: () -> Unit) {
                             color = if (earned) scheme.onPrimary else scheme.onSurfaceVariant.copy(alpha = 0.6f),
                         )
                     }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            val lastWeek = (7..13).sumOf { minutesOn(today.minusDays(it.toLong())) }
+            val delta = weekTotal - lastWeek
+            Text(
+                when {
+                    lastWeek == 0 && weekTotal == 0 -> "Nothing yet this week — press play."
+                    lastWeek == 0 -> "A fresh start: $weekTotal min this week."
+                    delta >= 0 -> "Up ${delta} min on last week (${lastWeek} min)."
+                    else -> "Down ${-delta} min on last week (${lastWeek} min)."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurface,
+            )
+            val avg = (0..6).count { minutesOn(today.minusDays(it.toLong())) > 0 }.let { active ->
+                if (active == 0) 0 else weekTotal / active
+            }
+            val peak = remember { SamusicPrefs.peakPart() }
+            Text(
+                buildString {
+                    if (avg > 0) append("About $avg min on the days you listen. ")
+                    if (peak != null) append("You listen most in the $peak.")
+                }.trim(),
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            val goalSec = SamusicPrefs.goalMinutes.value * 60
+            if ((0..6).all { (stats.history[today.minusDays(it.toLong()).toEpochDay()] ?: 0) >= goalSec } && goalSec < 7200) {
+                Text(
+                    "Seven days on target — try a ${SamusicPrefs.goalMinutes.value * 2}-minute goal?",
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.primary,
+                )
+            }
+            val songs = remember { SamusicPrefs.topSongs(5) }
+            if (songs.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                Text("Most played", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                songs.forEachIndexed { i, song ->
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", style = MaterialTheme.typography.titleMedium, color = scheme.primary, modifier = Modifier.width(24.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(song.name, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (song.kept) "${song.detail} · saved offline" else song.detail,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text("${song.count}×", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    }
+                }
+            }
+            val artists = remember { SamusicPrefs.topArtists(3) }
+            if (artists.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("Top artists", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                Text(
+                    artists.joinToString("  ·  ") { it.name },
+                    modifier = Modifier.padding(top = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface,
+                )
+            }
+            val kept = SamusicPrefs.keptCount.value
+            if (kept > 0) {
+                Text(
+                    "$kept favourite${if (kept == 1) "" else "s"} kept on this phone for offline listening.",
+                    modifier = Modifier.padding(top = 12.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            val context = LocalContext.current
+            val clipboard = LocalClipboardManager.current
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Copy backup", "Restore").forEach { label ->
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(scheme.surfaceVariant)
+                            .clickable {
+                                if (label == "Copy backup") {
+                                    clipboard.setText(AnnotatedString(SamusicPrefs.exportBackup()))
+                                    android.widget.Toast.makeText(context, "Backup copied", android.widget.Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val ok = SamusicPrefs.importBackup(clipboard.getText()?.text.orEmpty())
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (ok) "Backup restored" else "No Samusic backup on the clipboard",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) { Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurface) }
                 }
             }
             DialogButton("Done", onDismiss)

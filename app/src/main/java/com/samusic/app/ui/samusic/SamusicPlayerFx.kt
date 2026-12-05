@@ -10,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import android.view.HapticFeedbackConstants
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -34,21 +37,60 @@ fun SamusicPlaybackEffects(player: Player?) {
     val headphones by SamusicPrefs.headphonesAutoplay.collectAsStateWithLifecycle()
     val rewind by SamusicPrefs.smartRewind.collectAsStateWithLifecycle()
 
+    val view = LocalView.current
+    val tick by SamusicPrefs.hapticTick.collectAsStateWithLifecycle()
+    val track = remember { TrackTally() }
+
     // Listening log: five seconds at a time, only while audio is actually playing.
+    // The same beat counts plays (30 s in), milestones, "on repeat" and long sessions.
     LaunchedEffect(player) {
         while (true) {
             delay(5_000)
-            if (player?.isPlaying == true) SamusicPrefs.addSeconds(5)
+            val p = player ?: continue
+            if (!p.isPlaying) {
+                track.idle += 5
+                if (track.idle >= 600) track.session = 0
+                continue
+            }
+            track.idle = 0
+            SamusicPrefs.addSeconds(5)
+            track.session += 5
+            val item = p.currentMediaItem
+            val id = item?.mediaId
+            if (id != null) {
+                if (id != track.id) track.reset(id)
+                track.secs += 5
+                if (!track.counted && track.secs >= 30) {
+                    track.counted = true
+                    val meta = item.mediaMetadata
+                    val title = meta.title?.toString().orEmpty()
+                    val artist = (meta.artist ?: meta.albumArtist)?.toString().orEmpty()
+                    SamusicPrefs.recordPlay(id, title, artist)
+                    track.run = if (id == track.lastCounted) track.run + 1 else 1
+                    track.lastCounted = id
+                    if (track.run == 3 && title.isNotBlank()) SamusicBus.announce("On repeat", "$title · 3 plays in a row")
+                    else SamusicPrefs.nextMilestone()?.let { SamusicBus.announce("Milestone unlocked", it) }
+                }
+            }
+            if (SamusicPrefs.breakReminder.value && track.session >= track.nextBreak) {
+                val hours = track.session / 3600
+                SamusicBus.announce("Time for a break?", "You've been listening for $hours hour${if (hours == 1) "" else "s"}")
+                track.nextBreak += 3600
+            }
+            if (track.session < 7200) track.nextBreak = 7200
         }
     }
 
     // Track changes (for the banner) and smart rewind after a long pause.
-    DisposableEffect(player, rewind) {
+    DisposableEffect(player, rewind, tick) {
         if (player == null) return@DisposableEffect onDispose {}
         var pausedAt = 0L
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // A song coming round again on repeat-one is a new play of it.
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) track.reset(mediaItem?.mediaId)
                 if (!player.playWhenReady) return
+                if (tick) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 mediaItem?.mediaMetadata?.let {
                     SamusicBus.announce(it.title?.toString(), (it.artist ?: it.albumArtist)?.toString())
                 }
@@ -85,5 +127,24 @@ fun SamusicPlaybackEffects(player: Player?) {
         }
         audio.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         onDispose { audio.unregisterAudioDeviceCallback(callback) }
+    }
+}
+
+
+/** What the listening log knows about the song in front of it. */
+private class TrackTally {
+    var id: String? = null
+    var secs = 0
+    var counted = false
+    var lastCounted: String? = null
+    var run = 0
+    var session = 0
+    var idle = 0
+    var nextBreak = 7200
+
+    fun reset(newId: String?) {
+        id = newId
+        secs = 0
+        counted = false
     }
 }
