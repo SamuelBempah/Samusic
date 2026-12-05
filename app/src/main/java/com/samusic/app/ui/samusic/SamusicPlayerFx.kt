@@ -47,37 +47,43 @@ fun SamusicPlaybackEffects(player: Player?) {
         while (true) {
             delay(5_000)
             val p = player ?: continue
-            if (!p.isPlaying) {
-                track.idle += 5
-                if (track.idle >= 600) track.session = 0
-                continue
-            }
-            track.idle = 0
-            SamusicPrefs.addSeconds(5)
-            track.session += 5
-            val item = p.currentMediaItem
-            val id = item?.mediaId
-            if (id != null) {
-                if (id != track.id) track.reset(id)
-                track.secs += 5
-                if (!track.counted && track.secs >= 30) {
-                    track.counted = true
-                    val meta = item.mediaMetadata
-                    val title = meta.title?.toString().orEmpty()
-                    val artist = (meta.artist ?: meta.albumArtist)?.toString().orEmpty()
-                    SamusicPrefs.recordPlay(id, title, artist)
-                    track.run = if (id == track.lastCounted) track.run + 1 else 1
-                    track.lastCounted = id
-                    if (track.run == 3 && title.isNotBlank()) SamusicBus.announce("On repeat", "$title · 3 plays in a row")
-                    else SamusicPrefs.nextMilestone()?.let { SamusicBus.announce("Milestone unlocked", it) }
+            try {
+                if (!p.isPlaying) {
+                    track.idle += 5
+                    if (track.idle >= 600) track.session = 0
+                    continue
                 }
+                track.idle = 0
+                SamusicPrefs.addSeconds(5)
+                track.session += 5
+                val item = p.currentMediaItem
+                val id = item?.mediaId
+                if (id != null) {
+                    if (id != track.id) track.reset(id)
+                    track.secs += 5
+                    if (!track.counted && track.secs >= 30) {
+                        track.counted = true
+                        val meta = item.mediaMetadata
+                        val title = meta.title?.toString().orEmpty()
+                        val artist = (meta.artist ?: meta.albumArtist)?.toString().orEmpty()
+                        SamusicPrefs.recordPlay(id, title, artist)
+                        track.run = if (id == track.lastCounted) track.run + 1 else 1
+                        track.lastCounted = id
+                        if (track.run == 3 && title.isNotBlank()) SamusicBus.announce("On repeat", "$title · 3 plays in a row")
+                        else SamusicPrefs.nextMilestone()?.let { SamusicBus.announce("Milestone unlocked", it) }
+                    }
+                }
+                if (SamusicPrefs.breakReminder.value && track.session >= track.nextBreak) {
+                    val hours = track.session / 3600
+                    SamusicBus.announce("Time for a break?", "You've been listening for $hours hour${if (hours == 1) "" else "s"}")
+                    track.nextBreak += 3600
+                }
+                if (track.session < 7200) track.nextBreak = 7200
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The listening log is a nicety; never worth stopping the music for.
             }
-            if (SamusicPrefs.breakReminder.value && track.session >= track.nextBreak) {
-                val hours = track.session / 3600
-                SamusicBus.announce("Time for a break?", "You've been listening for $hours hour${if (hours == 1) "" else "s"}")
-                track.nextBreak += 3600
-            }
-            if (track.session < 7200) track.nextBreak = 7200
         }
     }
 

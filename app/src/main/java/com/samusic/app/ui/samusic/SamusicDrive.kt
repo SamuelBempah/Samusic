@@ -185,10 +185,11 @@ object DriveMode {
     }
 
     private val CAR_WORDS = listOf(
-        "car", "auto", "uconnect", "carplay", "sync", "mbux", "bmw", "audi", "mercedes", "toyota", "honda", "ford",
-        "mazda", "volvo", "tesla", "hyundai", "kia", "nissan", "lexus", "subaru", "vw ", "volkswagen", "jeep",
-        "chevrolet", "gmc", "dodge", "porsche", "renault", "peugeot", "skoda", "suzuki", "mitsubishi",
+        "carplay", "android auto", "uconnect", "mbux", "bmw", "audi", "mercedes", "toyota", "honda", "mazda", "volvo",
+        "tesla", "hyundai", "nissan", "lexus", "subaru", "volkswagen", "jeep", "chevrolet", "porsche", "renault",
+        "peugeot", "skoda", "mitsubishi",
     )
+    private val CAR_WORD = Regex("\\b(car|auto|vw|kia|ford|gmc|dodge|suzuki)\\b")
 
     internal fun looksLikeCar(context: Context, name: String, address: String?): Boolean {
         if (name in myCars.value) return true
@@ -202,7 +203,7 @@ object DriveMode {
             if (cls == BluetoothClass.Device.AUDIO_VIDEO_CAR_AUDIO) return true
         }
         val n = name.lowercase()
-        return CAR_WORDS.any { n.contains(it) }
+        return CAR_WORDS.any { n.contains(it) } || CAR_WORD.containsMatchIn(n)
     }
 }
 

@@ -335,7 +335,7 @@ object MusicVideoEngine {
         val next = if (audioId != null && videoId != null) audioId to videoId else null
         if (backdrop == next) return
         backdrop = next
-        refresh()
+        runCatching { refresh() }
     }
 
     /** The video the picture should be of: the playing music video, or a backdrop for the audio. */

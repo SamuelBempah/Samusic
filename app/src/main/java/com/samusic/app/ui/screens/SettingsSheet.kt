@@ -1463,6 +1463,21 @@ fun SettingsScreen(
                     },
                 )
             }
+            row("Last crash report", "crash", "bug", "report", "log", "error") {
+                val lastCrash = remember { com.samusic.app.ui.samusic.CrashNotes.last(driveContext) }
+                val crashClipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                SettingsRow(
+                    icon = SfIcons.Clock,
+                    title = "Last crash report",
+                    subtitle = lastCrash?.lineSequence()?.firstOrNull() ?: "No crash recorded. After one, tap here to copy the details",
+                    onClick = {
+                        if (lastCrash != null) {
+                            crashClipboard.setText(androidx.compose.ui.text.AnnotatedString(lastCrash))
+                            android.widget.Toast.makeText(driveContext, "Crash report copied", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
+            }
             val playerThemeTitle = stringResource(R.string.player_theme)
             row(playerThemeTitle, "background", "player", "mesh", "gradient", "legacy", "simple", "blur") {
                 SettingsRow(
