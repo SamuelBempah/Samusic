@@ -16,6 +16,7 @@ import com.music.bitchord.ui.components.longPressMenuClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.music.bitchord.ui.samusic.auroraBackdrop
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -174,7 +175,7 @@ fun HomeScreen(
     ) {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().auroraBackdrop(),
             // The heading sits higher than the other tabs' first row: pull the
             // whole feed up by [HOME_TITLE_LIFT] with it.
             contentPadding = if (title != null) {
@@ -487,6 +488,7 @@ private fun HomeTitle(
                 ReplayYearButton(replayYear, height = logoHeight * 0.68f)
             }
         }
+        com.music.bitchord.ui.samusic.SamusicGreeting(name = "Samuel", modifier = Modifier.padding(bottom = 6.dp))
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
         //     text = title,

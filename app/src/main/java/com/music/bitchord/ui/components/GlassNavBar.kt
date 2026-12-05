@@ -415,6 +415,21 @@ private fun GlassNowPlaying(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(song, autoMixArtwork)
+                if (isPlaying) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(3.dp)
+                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                            .padding(2.dp),
+                    ) {
+                        com.music.bitchord.ui.samusic.LiveEqualizer(
+                            playing = true,
+                            color = MaterialTheme.colorScheme.secondary,
+                            size = 11.dp,
+                        )
+                    }
+                }
                 if (showsPicture) {
                     AndroidMusicVideo(
                         videoId = song.videoId,
