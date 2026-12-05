@@ -82,9 +82,8 @@ fun IosSwitch(
     )
     val track by animateColorAsState(
         targetValue = when {
-            checked && dark -> Color(0xFF30D158)
-            checked -> Color(0xFF34C759)
-            else -> Color(0xFF8E8E93).copy(alpha = if (dark) 0.36f else 0.22f)
+            checked -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (dark) 0.30f else 0.22f)
         },
         label = "iosSwitchTrack",
     )
@@ -116,7 +115,7 @@ fun IosSwitch(
                 },
             )
             .size(TrackWidth, TrackHeight)
-            .clip(CircleShape)
+            .clip(TrackShape)
             .background(track),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -129,17 +128,21 @@ fun IosSwitch(
                     // Grows from the edge it is leaving, so the stretch reads
                     // as reaching toward the other side.
                     transformOrigin = TransformOrigin(if (checked == ltr) 1f else 0f, 0.5f)
-                    scaleX = stretch
+                    scaleX = 1f
                 }
                 .size(ThumbWidth, ThumbHeight)
-                .shadow(2.dp, CircleShape)
-                .background(Color.White, CircleShape),
+                .background(
+                    if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    ThumbShape,
+                ),
         )
     }
 }
 
-private val TrackWidth = 64.dp
-private val TrackHeight = 28.dp
-private val ThumbWidth = 40.dp
-private val ThumbHeight = 24.dp
-private val ThumbPadding = 2.dp
+private val TrackWidth = 54.dp
+private val TrackHeight = 30.dp
+private val ThumbWidth = 22.dp
+private val ThumbHeight = 22.dp
+private val ThumbPadding = 4.dp
+private val TrackShape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+private val ThumbShape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)

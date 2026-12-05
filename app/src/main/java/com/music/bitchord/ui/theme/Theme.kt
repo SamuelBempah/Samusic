@@ -96,11 +96,18 @@ private fun samusicColors(palette: SamusicPalette, dark: Boolean) = if (dark) {
  * nearest one listed.
  */
 val SFProDisplay = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_regular, FontWeight.W500),
-    Font(R.font.sf_pro_display_medium, FontWeight.W600),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W700),
-    Font(R.font.sf_pro_display_bold, FontWeight.W800),
+    Font(R.font.samusic_sans_regular, FontWeight.W400),
+    Font(R.font.samusic_sans_medium, FontWeight.W500),
+    Font(R.font.samusic_sans_semibold, FontWeight.W600),
+    Font(R.font.samusic_sans_bold, FontWeight.W700),
+    Font(R.font.samusic_sans_extrabold, FontWeight.W800),
+)
+
+/** Samusic's headline serif: Fraunces, soft and a little wonky. */
+val SamusicSerif = FontFamily(
+    Font(R.font.samusic_serif_semibold, FontWeight.W600),
+    Font(R.font.samusic_serif_bold, FontWeight.W700),
+    Font(R.font.samusic_serif_extrabold, FontWeight.W800),
 )
 
 /*
@@ -125,10 +132,10 @@ private val BitChordTypography = Typography(
 ).withFamily(SFProDisplay).let { t ->
     // Samusic's voice: headlines set in a serif, everything else in the sans.
     t.copy(
-        displayLarge = t.displayLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.W700, letterSpacing = (-0.8).sp),
-        headlineLarge = t.headlineLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.W700, letterSpacing = (-0.6).sp),
-        headlineMedium = t.headlineMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.W700, letterSpacing = (-0.3).sp),
-        titleLarge = t.titleLarge.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp),
+        displayLarge = t.displayLarge.copy(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, letterSpacing = (-0.8).sp),
+        headlineLarge = t.headlineLarge.copy(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, letterSpacing = (-0.6).sp),
+        headlineMedium = t.headlineMedium.copy(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, letterSpacing = (-0.3).sp),
+        titleLarge = t.titleLarge.copy(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, letterSpacing = (-0.2).sp),
     )
 }
 
@@ -137,13 +144,7 @@ private val BitChordTypography = Typography(
  * weight a cut lighter: each weight draws its own cut, Heavy included. Kept for
  * [AppFont.LEGACY].
  */
-val SFProDisplayLegacy = FontFamily(
-    Font(R.font.sf_pro_display_regular, FontWeight.W400),
-    Font(R.font.sf_pro_display_medium, FontWeight.W500),
-    Font(R.font.sf_pro_display_semibold, FontWeight.W600),
-    Font(R.font.sf_pro_display_bold, FontWeight.W700),
-    Font(R.font.sf_pro_display_heavy, FontWeight.W800),
-)
+val SFProDisplayLegacy = SFProDisplay
 
 // Heavy, tight typography — the original scale [AppFont.LEGACY] restores.
 private val LegacyTypography = Typography(
