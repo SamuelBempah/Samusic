@@ -275,6 +275,11 @@ fun SettingsScreen(
     val nightTint by com.samusic.app.ui.samusic.SamusicPrefs.nightTint.collectAsStateWithLifecycle()
     val dailyGoal by com.samusic.app.ui.samusic.SamusicPrefs.goalMinutes.collectAsStateWithLifecycle()
     val offlineBackups by com.samusic.app.ui.samusic.SamusicPrefs.offlineBackups.collectAsStateWithLifecycle()
+    val driveAuto by com.samusic.app.ui.samusic.DriveMode.autoSwitch.collectAsStateWithLifecycle()
+    val driveAutoPlay by com.samusic.app.ui.samusic.DriveMode.autoPlay.collectAsStateWithLifecycle()
+    val myCars by com.samusic.app.ui.samusic.DriveMode.myCars.collectAsStateWithLifecycle()
+    val askDrivePermission = com.samusic.app.ui.samusic.rememberDrivePermissionRequester()
+    val driveContext = androidx.compose.ui.platform.LocalContext.current
     val keptSongs by com.samusic.app.ui.samusic.SamusicPrefs.keptCount.collectAsStateWithLifecycle()
     val breakReminder by com.samusic.app.ui.samusic.SamusicPrefs.breakReminder.collectAsStateWithLifecycle()
     val hapticTick by com.samusic.app.ui.samusic.SamusicPrefs.hapticTick.collectAsStateWithLifecycle()
@@ -1404,6 +1409,58 @@ fun SettingsScreen(
                     subtitle = "A small tick when the next song starts",
                     trailing = { IosSwitch(checked = hapticTick, onCheckedChange = com.samusic.app.ui.samusic.SamusicPrefs::setHapticTick) },
                     onClick = { com.samusic.app.ui.samusic.SamusicPrefs.setHapticTick(!hapticTick) },
+                )
+            }
+            row("Samusic Drive", "drive", "car", "driving", "bluetooth", "android auto") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = "Open Samusic Drive",
+                    subtitle = "A big, calm screen for driving: one song, three huge buttons",
+                    onClick = { com.samusic.app.ui.samusic.DriveMode.open() },
+                )
+            }
+            row("Switch to Drive in the car", "drive", "car", "automatic", "bluetooth") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = "Switch to Drive in the car",
+                    subtitle = "Opens by itself when your phone connects to a car, and closes when it leaves",
+                    trailing = {
+                        IosSwitch(
+                            checked = driveAuto,
+                            onCheckedChange = { on ->
+                                com.samusic.app.ui.samusic.DriveMode.setAutoSwitch(on)
+                                if (on) askDrivePermission()
+                            },
+                        )
+                    },
+                    onClick = {
+                        com.samusic.app.ui.samusic.DriveMode.setAutoSwitch(!driveAuto)
+                        if (!driveAuto) askDrivePermission()
+                    },
+                )
+            }
+            row("Play when the car connects", "drive", "car", "autoplay") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = "Play when the car connects",
+                    subtitle = "Start the music as Drive opens",
+                    trailing = { IosSwitch(checked = driveAutoPlay, onCheckedChange = com.samusic.app.ui.samusic.DriveMode::setAutoPlay) },
+                    onClick = { com.samusic.app.ui.samusic.DriveMode.setAutoPlay(!driveAutoPlay) },
+                )
+            }
+            row("My car", "car", "bluetooth", "device", "name") {
+                SettingsRow(
+                    icon = SfIcons.Play,
+                    title = "My car",
+                    subtitle = if (myCars.isEmpty()) "Connect to your car, then tap here to mark it as yours" else "Saved: " + myCars.joinToString(", ") + " — tap to add the connected one",
+                    onClick = {
+                        val name = com.samusic.app.ui.samusic.DriveMode.rememberCurrentAsCar(driveContext)
+                        android.widget.Toast.makeText(
+                            driveContext,
+                            if (name != null) "$name saved as your car" else "Connect to your car's Bluetooth first",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                 )
             }
             val playerThemeTitle = stringResource(R.string.player_theme)

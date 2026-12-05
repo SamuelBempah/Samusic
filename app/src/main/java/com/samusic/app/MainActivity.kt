@@ -551,6 +551,7 @@ class MainActivity : AppCompatActivity() {
             val palette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
             SamusicTheme(darkTheme = true, palette = palette) {
                 com.samusic.app.ui.samusic.SamusicOverlay()
+                com.samusic.app.ui.samusic.DriveHost()
             }
         }
         addContentView(
@@ -1183,6 +1184,7 @@ private fun SamusicApp(
     val shakeToSkip by AppSettings.shakeToSkip.collectAsStateWithLifecycle()
     com.samusic.app.ui.samusic.ShakeToSkip(enabled = shakeToSkip) { controller?.seekToNextMediaItem() }
     com.samusic.app.ui.samusic.SamusicPlaybackEffects(controller)
+    androidx.compose.runtime.SideEffect { com.samusic.app.ui.samusic.DriveMode.player.value = controller }
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].

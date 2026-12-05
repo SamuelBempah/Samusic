@@ -115,6 +115,7 @@ fun SamusicHomeHeader() {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StreakChip(stats.streak) { heatmap = true }
                 GoalChip(stats.todayMinutes, goal) { heatmap = true }
+                DriveChip { DriveMode.open() }
             }
         }
         ConfettiBurst(burst, Modifier.matchParentSize())
@@ -147,6 +148,15 @@ private fun StreakChip(streak: Int, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+@Composable
+private fun DriveChip(onClick: () -> Unit) {
+    Row(chipModifier(onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text("🚗", fontSize = 15.sp)
+        Spacer(Modifier.size(6.dp))
+        Text("Drive", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
