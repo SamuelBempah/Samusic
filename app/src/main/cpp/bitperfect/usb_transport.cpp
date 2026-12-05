@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 BitChord Project
+ * Copyright (C) 2026 Samusic Project
  *
  * Adapted from Mornye (https://github.com/mornyeapp/Mornye),
  * rust_backend/crates/mobile/src/usb_audio/transport.rs,
@@ -30,12 +30,12 @@
 
 #include "iso_packet_policy.h"
 
-using bitchord::usb::IsoPacketView;
-using bitchord::usb::packetCompleted;
-using bitchord::usb::packetMusicBytes;
-using bitchord::usb::packetShort;
-using bitchord::usb::packetUnsentLength;
-using bitchord::usb::packetUnsentOffset;
+using samusic::usb::IsoPacketView;
+using samusic::usb::packetCompleted;
+using samusic::usb::packetMusicBytes;
+using samusic::usb::packetShort;
+using samusic::usb::packetUnsentLength;
+using samusic::usb::packetUnsentOffset;
 
 #include <algorithm>
 #include <chrono>
@@ -614,7 +614,7 @@ std::vector<Candidate> decode(const jint *v, jsize length) {
 }
 } // namespace
 
-#define JNI_USB(name) Java_com_music_bitchord_playback_audio_bitperfect_usb_UsbDirectNative_##name
+#define JNI_USB(name) Java_com_samusic_app_playback_audio_bitperfect_usb_UsbDirectNative_##name
 
 extern "C" {
 JNIEXPORT jlong JNICALL JNI_USB(open)(JNIEnv *env, jobject, jint fd, jintArray candidates) {
