@@ -22,7 +22,8 @@ object SamusicPrefs {
     /** 0 off, 1 auto (after dark), 2 always. */
     val nightTint = MutableStateFlow(0)
     val goalMinutes = MutableStateFlow(30)
-    val displayName = MutableStateFlow("Samuel")
+    /** Set in "Make it yours"; blank means use the name typed on the welcome screen. */
+    val displayName = MutableStateFlow("")
 
     /** Heavy-rotation songs are shielded from cache eviction, so they play offline. */
     val offlineBackups = MutableStateFlow(true)
@@ -66,7 +67,7 @@ object SamusicPrefs {
         smartRewind.value = p.getBoolean("smart_rewind", false)
         nightTint.value = p.getInt("night_tint", 0)
         goalMinutes.value = p.getInt("goal_minutes", 30)
-        displayName.value = p.getString("display_name", null)?.takeIf { it.isNotBlank() } ?: "Samuel"
+        displayName.value = p.getString("display_name", null).orEmpty()
         offlineBackups.value = p.getBoolean("offline_backups", true)
         breakReminder.value = p.getBoolean("break_reminder", false)
         hapticTick.value = p.getBoolean("haptic_tick", true)
@@ -142,13 +143,17 @@ object SamusicPrefs {
         return true
     }
 
+    /** What Home calls the person: the name they chose here, else the one they gave the welcome screen. */
+    fun greetingName(): String =
+        displayName.value.ifBlank { com.samusic.app.data.listentogether.ListenTogether.nickname() }.trim()
+
     fun setTrackBanner(v: Boolean) { trackBanner.value = v; prefs?.edit()?.putBoolean("track_banner", v)?.apply() }
     fun setHeadphonesAutoplay(v: Boolean) { headphonesAutoplay.value = v; prefs?.edit()?.putBoolean("headphones_autoplay", v)?.apply() }
     fun setSmartRewind(v: Boolean) { smartRewind.value = v; prefs?.edit()?.putBoolean("smart_rewind", v)?.apply() }
     fun setNightTint(v: Int) { nightTint.value = v; prefs?.edit()?.putInt("night_tint", v)?.apply() }
     fun setGoalMinutes(v: Int) { goalMinutes.value = v; prefs?.edit()?.putInt("goal_minutes", v)?.apply() }
     fun setDisplayName(v: String) {
-        val clean = v.trim().take(24).ifBlank { "Samuel" }
+        val clean = v.trim().take(24)
         displayName.value = clean
         prefs?.edit()?.putString("display_name", clean)?.apply()
     }

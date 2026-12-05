@@ -492,7 +492,7 @@ private fun HomeTitle(
         if (homeHeader != null) {
             homeHeader()
         } else {
-            com.samusic.app.ui.samusic.SamusicGreeting(name = "Samuel", modifier = Modifier.padding(bottom = 6.dp))
+            com.samusic.app.ui.samusic.SamusicGreeting(name = "", modifier = Modifier.padding(bottom = 6.dp))
         }
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(

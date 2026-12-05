@@ -101,7 +101,7 @@ fun SamusicHomeHeader() {
     Box {
         Column(Modifier.padding(bottom = 10.dp)) {
             Box(Modifier.combinedClickable(onClick = {}, onLongClick = { yours = true })) {
-                SamusicGreeting(name)
+                SamusicGreeting(name.ifBlank { SamusicPrefs.greetingName() })
             }
             Text(
                 text = if (stats.todayMinutes == 0) {
@@ -418,7 +418,7 @@ private fun Stat(label: String, value: String) {
 private fun MakeItYoursDialog(onDismiss: () -> Unit) {
     val palette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
     val goal by SamusicPrefs.goalMinutes.collectAsStateWithLifecycle()
-    var text by remember { mutableStateOf(SamusicPrefs.displayName.value) }
+    var text by remember { mutableStateOf(SamusicPrefs.greetingName()) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val scheme = MaterialTheme.colorScheme
         CardColumn {

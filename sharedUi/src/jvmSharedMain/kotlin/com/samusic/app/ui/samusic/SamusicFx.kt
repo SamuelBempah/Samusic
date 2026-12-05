@@ -132,7 +132,7 @@ fun SamusicGreeting(name: String, modifier: Modifier = Modifier) {
         Brush.horizontalGradient(listOf(scheme.primary, scheme.secondary))
     }
     Text(
-        text = "$greeting, $name",
+        text = if (name.isBlank()) greeting else "$greeting, $name",
         modifier = modifier.graphicsLayer {
             alpha = reveal.value
             translationY = (1f - reveal.value) * 24f
