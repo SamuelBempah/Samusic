@@ -442,7 +442,7 @@ class MainActivity : AppCompatActivity() {
             val samusicPalette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
-            val iosOverscrollFactory = androidx.compose.foundation.gestures.ScrollableDefaults.overscrollFactory()
+            val iosOverscrollFactory = androidx.compose.foundation.rememberPlatformOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
             val composeView = LocalView.current
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {

@@ -988,8 +988,13 @@ object AppSettings {
      * each open of the encrypted store is a keystore round trip, and a second
      * one here was a measurable slice of cold start.
      */
+    /** Weak phones start on the cheap blur path. Set once in [init]. */
+    private var lowEndDevice = false
+
     fun init(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        lowEndDevice = (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
+            ?.let { it.isLowRamDevice || it.memoryClass < 256 } ?: false
         this.authStore = authStore
         moveSecretsOutOfSettings()
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
@@ -1110,8 +1115,7 @@ object AppSettings {
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
         // Samusic: weak phones start on the cheap blur path; strong ones keep the full effect.
-        val lowEnd = (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)
-            ?.let { it.isLowRamDevice || it.memoryClass < 256 } ?: false
+        val lowEnd = lowEndDevice
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_BUTTON, false)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
