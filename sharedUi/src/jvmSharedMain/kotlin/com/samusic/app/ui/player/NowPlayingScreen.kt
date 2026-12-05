@@ -1727,6 +1727,28 @@ fun NowPlayingScreen(
     LaunchedEffect(spotifyCanvasPresentation, mixing) {
         if (spotifyCanvasPresentation && mixing) spotifyCanvasControlsOpen = true
     }
+
+    // The video backdrop's own version of the same idea: left alone for a few
+    // seconds the controls slide away, the video opens up to nearly the whole
+    // screen and only the title row stays; a tap on bare video brings them back.
+    val videoImmersiveAvailable = backdropVideoId != null && backdropRendered && !lyricsOpen && !queueOpen
+    var videoImmersive by remember(backdropVideoId) { mutableStateOf(false) }
+    LaunchedEffect(videoImmersiveAvailable) { if (!videoImmersiveAvailable) videoImmersive = false }
+    LaunchedEffect(
+        videoImmersiveAvailable, videoImmersive, spotifyCanvasAutoHide, isPlaying,
+        scrub.scrubbing, volume.dragging, mixing,
+    ) {
+        if (!videoImmersiveAvailable || videoImmersive || !spotifyCanvasAutoHide ||
+            !isPlaying || scrub.scrubbing || volume.dragging || mixing
+        ) return@LaunchedEffect
+        delay(SPOTIFY_CANVAS_CONTROLS_IDLE_MS)
+        videoImmersive = true
+    }
+    val immersion by animateFloatAsState(
+        targetValue = if (videoImmersive) 1f else 0f,
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "videoImmersion",
+    )
     // Whether the banner is the presentation at all: full-bleed is on, and there
     // is something to blow out. The collapse is deliberately *not* part of this:
     // the sleeve goes from banner to thumbnail as one movement, rather than the
@@ -2843,6 +2865,7 @@ fun NowPlayingScreen(
                     VideoBackdropLayer(
                         videoId = backdropVideoId!!,
                         shown = backdropShown,
+                        immersion = { immersion },
                         onRendered = { backdropRendered = it },
                         modifier = Modifier.align(Alignment.TopStart),
                     )
@@ -3166,8 +3189,14 @@ fun NowPlayingScreen(
                         // the compact metadata row consume their own taps first; empty
                         // video above or below them toggles the lower deck either way.
                         .toggleSpotifyCanvasControlsOnTap(
-                            enabled = spotifyCanvasPresentation && !mixing,
-                            onToggle = { spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen },
+                            enabled = (spotifyCanvasPresentation || videoImmersiveAvailable) && !mixing,
+                            onToggle = {
+                                if (spotifyCanvasPresentation) {
+                                    spotifyCanvasControlsOpen = !spotifyCanvasControlsOpen
+                                } else {
+                                    videoImmersive = !videoImmersive
+                                }
+                            },
                         )
                         .then(skipSwipeGesture),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -4561,7 +4590,8 @@ fun NowPlayingScreen(
                         visible = !lyricPicker.picking &&
                             (!lyricsOpen || lyricsControlsOpen) &&
                             (!queueOpen || (queueControlsOpen && !queueSelection.active)) &&
-                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                            (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing) &&
+                            !videoImmersive,
                         reveal = playerDeckReveal,
                         // Back to the main player from lyrics or the queue with the
                         // deck stood down: the sleeve is about to come back out, so
@@ -4686,7 +4716,8 @@ fun NowPlayingScreen(
                             animationsActive = !lyricPicker.picking &&
                                 (!lyricsOpen || lyricsControlsOpen) &&
                                 (!queueOpen || queueControlsOpen) &&
-                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing),
+                                (!spotifyCanvasPresentation || spotifyCanvasControlsOpen || mixing) &&
+                                !videoImmersive,
                         )
                     }
                     if (!hideVolumeBar) {
@@ -4814,13 +4845,16 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
 private fun VideoBackdropLayer(
     videoId: String,
     shown: () -> Float,
+    immersion: () -> Float,
     onRendered: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Tall enough for the opened-up state; the mask decides how much of it shows,
+    // so the picture itself never moves or rescales as it opens.
     Box(
         modifier
             .fillMaxWidth()
-            .fillMaxHeight(0.62f)
+            .fillMaxHeight(0.94f)
             .graphicsLayer {
                 alpha = shown()
                 compositingStrategy = CompositingStrategy.Offscreen
@@ -4828,10 +4862,13 @@ private fun VideoBackdropLayer(
             .drawWithContent {
                 drawContent()
                 drawRect(
-                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent),
+                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.14f to Color.Transparent),
                 )
+                val t = immersion()
+                val start = 0.36f + (0.62f - 0.36f) * t
+                val end = 0.66f + (1f - 0.66f) * t
                 drawRect(
-                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                    Brush.verticalGradient(0f to Color.Black, start to Color.Black, end to Color.Transparent),
                     blendMode = BlendMode.DstIn,
                 )
             },
