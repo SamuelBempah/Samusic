@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,58 +47,26 @@ import java.time.LocalTime
  */
 
 /**
- * Slow drifting aurora — three soft blobs of the theme's violet, cyan and pink
- * wandering behind the content. Sits at the back of a screen; draws nothing
- * heavy (three radial gradients) and stops moving while [paused].
+ * A warm glow pooled in two corners behind the content. Painted once per
+ * size change — nothing animates, so it costs no frames while scrolling.
  */
 @Composable
 fun Modifier.auroraBackdrop(paused: Boolean = false): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = scheme.background.luminance() < 0.5f
-    val strength = if (dark) 0.30f else 0.16f
-    val a = scheme.primary
-    val b = scheme.secondary
-    val c = scheme.tertiary
-    val transition = rememberInfiniteTransition(label = "aurora")
-    val t1 by transition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(19000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "aurora1",
-    )
-    val t2 by transition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(26000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "aurora2",
-    )
-    val t3 by transition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(33000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "aurora3",
-    )
-    return this.drawBehind {
-                val w = size.width
-                val h = size.height
-                val r = maxOf(w, h) * 0.62f
-                fun blob(color: Color, cx: Float, cy: Float) {
-                    val center = Offset(cx, cy)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            listOf(color.copy(alpha = strength), Color.Transparent),
-                            center = center,
-                            radius = r,
-                        ),
-                        radius = r,
-                        center = center,
-                    )
-                }
-                val p = if (paused) {
-                    floatArrayOf(0.2f, 0.1f, 0.85f, 0.35f, 0.4f, 0.8f)
-                } else {
-                    floatArrayOf(0.1f + 0.5f * t1, 0.05f + 0.25f * t2, 0.95f - 0.5f * t2, 0.25f + 0.3f * t3, 0.2f + 0.6f * t3, 0.9f - 0.3f * t1)
-                }
-                blob(a, w * p[0], h * p[1])
-                blob(b, w * p[2], h * p[3])
-                blob(c, w * p[4], h * p[5])
+    val strength = if (dark) 0.22f else 0.14f
+    val warm = scheme.primary
+    val cool = scheme.tertiary
+    return this.drawWithCache {
+        val r = maxOf(size.width, size.height) * 0.7f
+        val topLeft = Offset(size.width * 0.05f, size.height * 0.0f)
+        val bottomRight = Offset(size.width * 1.0f, size.height * 0.95f)
+        val brushA = Brush.radialGradient(listOf(warm.copy(alpha = strength), Color.Transparent), topLeft, r)
+        val brushB = Brush.radialGradient(listOf(cool.copy(alpha = strength * 0.55f), Color.Transparent), bottomRight, r * 0.9f)
+        onDrawBehind {
+            drawCircle(brushA, r, topLeft)
+            drawCircle(brushB, r * 0.9f, bottomRight)
+        }
     }
 }
 
@@ -142,7 +111,7 @@ fun LiveEqualizer(
     }
 }
 
-/** A greeting for the hour, in a gradient that slowly slides through the text. */
+/** A greeting for the hour. Slides up and fades in once, then costs nothing. */
 @Composable
 fun SamusicGreeting(name: String, modifier: Modifier = Modifier) {
     val hour = remember { LocalTime.now().hour }
@@ -153,25 +122,25 @@ fun SamusicGreeting(name: String, modifier: Modifier = Modifier) {
         else -> "Night owl hours"
     }
     val scheme = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "greeting")
-    val slide by transition.animateFloat(
-        0f, 1f,
-        infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Reverse),
-        label = "greetingSlide",
-    )
-    val colors = listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primary)
-    val brush = Brush.linearGradient(
-        colors = colors,
-        start = Offset(slide * 400f - 200f, 0f),
-        end = Offset(slide * 400f + 500f, 120f),
-    )
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        reveal.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
+    }
+    val brush = remember(scheme.primary, scheme.secondary) {
+        Brush.horizontalGradient(listOf(scheme.primary, scheme.secondary))
+    }
     Text(
         text = "$greeting, $name",
-        modifier = modifier,
+        modifier = modifier.graphicsLayer {
+            alpha = reveal.value
+            translationY = (1f - reveal.value) * 24f
+        },
         style = TextStyle(
             brush = brush,
-            fontSize = 26.sp,
+            fontSize = 28.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
             fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
         ),
     )
 }

@@ -266,6 +266,7 @@ fun SettingsScreen(
     val fullBleedDetailArtwork by AppSettings.fullBleedDetailArtwork.collectAsStateWithLifecycle()
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
+    val samusicPalette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -1278,6 +1279,19 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setShowTotalDuration(!showTotalDuration) },
+                )
+            }
+            row("Colour palette", "accent", "colour", "color", "theme", "ember", "mint", "rose", "ocean") {
+                SettingsRow(
+                    icon = SfIcons.Gradient,
+                    title = "Colour palette",
+                    subtitle = "Pick Samusic's accent colour",
+                )
+                SegmentedControl(
+                    options = com.music.bitchord.ui.theme.SamusicPalette.entries.map { it.label },
+                    selectedIndex = com.music.bitchord.ui.theme.SamusicPalette.entries.indexOf(samusicPalette),
+                    onSelect = { AppSettings.setSamusicPalette(com.music.bitchord.ui.theme.SamusicPalette.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val playerThemeTitle = stringResource(R.string.player_theme)
