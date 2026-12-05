@@ -130,6 +130,8 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
+            // Optional: build against a local Oboe checkout when set (offline / restricted networks).
+            System.getenv("OBOE_SOURCE_DIR")?.let { arguments += "-DFETCHCONTENT_SOURCE_DIR_OBOE=$it" }
         }
     }
 
