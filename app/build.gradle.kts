@@ -92,6 +92,13 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Optional: build against a local Oboe checkout (offline / restricted networks).
+        System.getenv("OBOE_SOURCE_DIR")?.let { dir ->
+            externalNativeBuild {
+                cmake { arguments += "-DFETCHCONTENT_SOURCE_DIR_OBOE=$dir" }
+            }
+        }
+
         // Last.fm credentials are supplied locally and never committed.
         buildConfigField("String", "LASTFM_API_KEY", "\"${lastfmApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         buildConfigField("String", "LASTFM_SECRET", "\"${lastfmSecret.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -130,8 +137,6 @@ android {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
-            // Optional: build against a local Oboe checkout when set (offline / restricted networks).
-            System.getenv("OBOE_SOURCE_DIR")?.let { arguments("-DFETCHCONTENT_SOURCE_DIR_OBOE=$it") }
         }
     }
 
