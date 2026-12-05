@@ -79,8 +79,7 @@ import java.time.LocalTime
  * the streak and the daily-goal ring. Tap either for the heatmap; hold the
  * greeting for "Make it yours".
  */
-@OptIn(ExperimentalFoundationApi::class)
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SamusicHomeHeader() {
     val stats by SamusicPrefs.stats.collectAsStateWithLifecycle()
