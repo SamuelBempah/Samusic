@@ -441,7 +441,22 @@ fun DriveScreen(player: Player?, carName: String?, onExit: () -> Unit) {
         Box(
             pictureModifier
                 .align(Alignment.TopStart)
-                .graphicsLayer { alpha = videoAlpha },
+                .graphicsLayer {
+                    alpha = videoAlpha
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent))
+                    drawRect(
+                        if (landscape) {
+                            Brush.horizontalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent)
+                        } else {
+                            Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent)
+                        },
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
         ) {
             videoId?.let { id ->
                 AndroidMusicVideo(
@@ -452,21 +467,6 @@ fun DriveScreen(player: Player?, carName: String?, onExit: () -> Unit) {
                     priority = 3,
                 )
             }
-            // Plain gradient overlays: dark above for the clock, sinking into the room below or to the side.
-            Box(
-                Modifier.fillMaxSize().background(
-                    if (landscape) {
-                        Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to DriveInk.copy(alpha = 0.96f))
-                    } else {
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.45f),
-                            0.2f to Color.Transparent,
-                            0.5f to Color.Transparent,
-                            1f to DriveInk.copy(alpha = 0.96f),
-                        )
-                    },
-                ),
-            )
         }
         // The cover, big, until the video takes its place.
         Box(

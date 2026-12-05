@@ -4821,25 +4821,26 @@ private fun VideoBackdropLayer(
         modifier
             .fillMaxWidth()
             .fillMaxHeight(0.62f)
-            .graphicsLayer { alpha = shown() },
+            .graphicsLayer {
+                alpha = shown()
+                compositingStrategy = CompositingStrategy.Offscreen
+            }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.22f to Color.Transparent),
+                )
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
     ) {
         MusicVideoSurface(
             videoId = videoId,
             fit = false,
             onRenderedChanged = onRendered,
             modifier = Modifier.fillMaxSize(),
-        )
-        // Dark at the very top for the status bar; sinking into the player's dark
-        // backdrop towards the bottom. Plain overlays: nothing blended.
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.45f),
-                    0.2f to Color.Transparent,
-                    0.5f to Color.Transparent,
-                    1f to Color(0xFF0C0B0A).copy(alpha = 0.96f),
-                ),
-            ),
         )
     }
 }

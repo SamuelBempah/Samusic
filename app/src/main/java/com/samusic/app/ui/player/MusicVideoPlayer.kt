@@ -381,8 +381,8 @@ object MusicVideoEngine {
 
     /** The height asked for: the held one, else what Auto opens at for this connection. */
     private fun capFor(videoId: String): Int {
-        // A backdrop is atmosphere, not the show: light on the decoder, the battery and the data.
-        if (loadedIsBackdrop) return BACKDROP_HEIGHT
+        // A backdrop is atmosphere, not the show: 720p, or 480p on a metered connection.
+        if (loadedIsBackdrop) return if (AppSettings.meteredConnection.value == true) METERED_HEIGHT else BACKDROP_HEIGHT
         val metered = AppSettings.meteredConnection.value == true
         val auto = if (metered) METERED_HEIGHT else AUTO_HEIGHT
         val held = _quality.value.held ?: return auto
@@ -564,7 +564,7 @@ object MusicVideoEngine {
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
-    private const val BACKDROP_HEIGHT = 480
+    private const val BACKDROP_HEIGHT = 720
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */
