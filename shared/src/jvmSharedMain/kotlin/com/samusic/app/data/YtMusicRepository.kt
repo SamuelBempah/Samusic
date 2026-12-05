@@ -50,7 +50,9 @@ object YtMusicRepository {
     // bytes were warmed, without repeating a 10–30 second catalogue search.
     private val audioVersionCache = ConcurrentHashMap<String, Song>()
     // Cache for video version lookups from audio tracks (null means no video found).
-    private val videoVersionCache = ConcurrentHashMap<String, Song?>()
+    // ConcurrentHashMap refuses null values, so "no video found" lives in its own set.
+    private val videoVersionCache = ConcurrentHashMap<String, Song>()
+    private val noVideoVersion: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     // (from, to) -> YouTube's own alignment between two versions, kept for
     // both directions so switching back lines up without asking again.
@@ -485,6 +487,7 @@ object YtMusicRepository {
     suspend fun resolveVideo(song: Song): Song? {
         if (song.isVideo) return null
         videoVersionCache[song.videoId]?.let { return it }
+        if (song.videoId in noVideoVersion) return null
         officialVersion(song, wantAudio = false)?.let { video ->
             videoVersionCache[song.videoId] = video
             return video
@@ -503,7 +506,7 @@ object YtMusicRepository {
             }
         }
         Log.w(TAG, "video switch: no video match for '${song.title}' by '${song.artist}'")
-        videoVersionCache[song.videoId] = null
+        noVideoVersion += song.videoId
         return null
     }
 
