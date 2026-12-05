@@ -77,6 +77,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import com.samusic.app.data.YtMusicRepository
+import com.samusic.app.data.settings.AppSettings
+import com.samusic.app.playback.MusicOnlyPlayback
+import com.samusic.app.playback.toSong
+import com.samusic.app.ui.player.AndroidMusicVideo
+import com.samusic.app.ui.player.MusicVideoEngine
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -278,8 +301,18 @@ fun DriveHost() {
 private val DriveInk = Color(0xFF080706)
 private val DriveCream = Color(0xFFF3EDE2)
 private val DriveMuted = Color(0xFFA39A8B)
+private val DriveKey = Color(0xFF1F1B18)
 
-/** The driving screen: the song, three huge buttons, the time, and nothing else. */
+private fun mmss(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
+/**
+ * The driving screen. The song's video (or, until it lands, its cover) fills
+ * the screen under a slow ambient glow; everything you need to touch sits in
+ * one glass panel — at the bottom held upright, on the right held sideways.
+ */
 @Composable
 fun DriveScreen(player: Player?, carName: String?, onExit: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -320,175 +353,321 @@ fun DriveScreen(player: Player?, carName: String?, onExit: () -> Unit) {
     val meta = item?.mediaMetadata
     val title = meta?.title?.toString().orEmpty().ifBlank { "Nothing playing" }
     val artist = (meta?.artist ?: meta?.albumArtist)?.toString().orEmpty()
+    val art = meta?.artworkUri
 
-    val scope = rememberCoroutineScope()
-    val drag = remember { Animatable(0f) }
+    // The song's video: its own when it is a music video, else the one YouTube pairs with it.
+    val videoOn by AppSettings.videoBackdrop.collectAsStateWithLifecycle()
+    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
+    val cellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
+    var videoId by remember(item?.mediaId) { mutableStateOf<String?>(null) }
+    var videoRendered by remember(videoId) { mutableStateOf(false) }
+    LaunchedEffect(item?.mediaId, videoOn, metered, cellular) {
+        videoId = null
+        val song = item?.toSong() ?: return@LaunchedEffect
+        if (!videoOn || (metered == true && !cellular)) return@LaunchedEffect
+        videoId = if (song.isVideo) {
+            song.videoId.takeIf { MusicOnlyPlayback.showsPicture(it) }
+        } else {
+            runCatching { YtMusicRepository.resolveVideo(song)?.videoId }.getOrNull()
+        }
+    }
+    DisposableEffect(item?.mediaId, videoId) {
+        val song = item?.toSong()
+        if (song != null && !song.isVideo) MusicVideoEngine.setBackdrop(song.videoId, videoId)
+        onDispose { MusicVideoEngine.setBackdrop(null, null) }
+    }
+    val videoAlpha by animateFloatAsState(
+        targetValue = if (videoRendered && videoId != null) 1f else 0f,
+        animationSpec = tween(900),
+        label = "driveVideo",
+    )
 
-    Box(
+    // Ambient glow: two soft colours drifting slowly, still when animation is reduced.
+    val still = AppSettings.reduceAnimation.value
+    val drift = rememberInfiniteTransition(label = "driveDrift")
+    val t by drift.animateFloat(
+        initialValue = 0f,
+        targetValue = if (still) 0f else 1f,
+        animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "driveDriftT",
+    )
+    val second = scheme.tertiary
+
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(DriveInk)
             // Swallows every touch so nothing reaches the app underneath.
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        // A low ember glow behind the art, the only decoration there is.
+        val landscape = maxWidth > maxHeight
+
+        // 1. The cover, blurred, as the colour of the room.
+        AsyncImage(
+            model = art,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(56.dp).graphicsLayer { alpha = 0.55f },
+        )
         Box(
             Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    drawRect(Color(0xCC080706))
                     drawRect(
                         Brush.radialGradient(
-                            listOf(ember.copy(alpha = 0.20f), Color.Transparent),
-                            center = Offset(size.width / 2f, size.height * 0.34f),
-                            radius = size.width * 0.9f,
+                            listOf(ember.copy(alpha = 0.26f), Color.Transparent),
+                            center = Offset(size.width * (0.25f + 0.5f * t), size.height * (0.25f + 0.1f * t)),
+                            radius = size.maxDimension * 0.75f,
+                        ),
+                    )
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(second.copy(alpha = 0.18f), Color.Transparent),
+                            center = Offset(size.width * (0.8f - 0.5f * t), size.height * (0.75f - 0.1f * t)),
+                            radius = size.maxDimension * 0.7f,
                         ),
                     )
                 },
         )
-        Column(
-            Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        clock.format(DateTimeFormatter.ofPattern("h:mm")),
-                        style = TextStyle(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, fontSize = 44.sp, color = DriveCream),
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(ember))
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            carName?.let { "Connected to $it" } ?: "Drive mode",
-                            style = TextStyle(fontSize = 15.sp, color = DriveMuted),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Box(
-                    Modifier
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF1C1916))
-                        .clickable(onClick = onExit)
-                        .padding(horizontal = 22.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text("Exit", style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.W600, color = DriveCream)) }
-            }
 
-            Spacer(Modifier.weight(0.5f))
-            // Swipe the art for the next or previous song; double-tap it to play or pause.
-            Box(
-                Modifier
-                    .fillMaxWidth(0.66f)
-                    .aspectRatio(1f)
-                    .graphicsLayer {
-                        translationX = drag.value
-                        alpha = 1f - (abs(drag.value) / 900f).coerceIn(0f, 0.5f)
-                    }
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(Color(0xFF1C1916))
-                    .pointerInput(player) {
-                        detectTapGestures(onDoubleTap = { player?.let { if (it.isPlaying) it.pause() else it.play() } })
-                    }
-                    .pointerInput(player) {
-                        var total = 0f
-                        detectDragGestures(
-                            onDragStart = { total = 0f },
-                            onDragEnd = {
-                                val go = total
-                                scope.launch {
-                                    if (go < -160f) player?.seekToNextMediaItem()
-                                    if (go > 160f) player?.seekToPreviousMediaItem()
-                                    drag.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f))
-                                }
-                            },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                total += amount.x
-                                scope.launch { drag.snapTo(total * 0.5f) }
-                            },
-                        )
-                    },
-            ) {
-                AsyncImage(
-                    model = meta?.artworkUri,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+        // 2. The picture: the video where there is one, fading in over the cover.
+        val pictureModifier = if (landscape) {
+            Modifier.fillMaxHeight().fillMaxWidth(0.64f)
+        } else {
+            Modifier.fillMaxWidth().fillMaxHeight(0.66f)
+        }
+        Box(
+            pictureModifier
+                .align(Alignment.TopStart)
+                .graphicsLayer {
+                    alpha = videoAlpha
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.2f to Color.Transparent))
+                    drawRect(
+                        if (landscape) {
+                            Brush.horizontalGradient(0f to Color.Black, 0.6f to Color.Black, 1f to Color.Transparent)
+                        } else {
+                            Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Transparent)
+                        },
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        ) {
+            videoId?.let { id ->
+                AndroidMusicVideo(
+                    videoId = id,
+                    fit = false,
+                    onRenderedChanged = { videoRendered = it },
                     modifier = Modifier.fillMaxSize(),
+                    priority = 3,
                 )
             }
-            Spacer(Modifier.height(22.dp))
-            Text(
-                title,
-                style = TextStyle(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, fontSize = 30.sp, color = DriveCream, textAlign = TextAlign.Center),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+        }
+        // The cover, big, until the video takes its place.
+        Box(
+            pictureModifier.align(Alignment.TopStart),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxHeight(if (landscape) 0.62f else 0.56f)
+                    .aspectRatio(1f)
+                    .graphicsLayer { alpha = 1f - videoAlpha }
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(DriveKey),
             )
-            if (artist.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+        }
+
+        // 3. Swipe anywhere on the picture for the next or previous song; double-tap to play or pause.
+        Box(
+            pictureModifier
+                .align(Alignment.TopStart)
+                .pointerInput(player) {
+                    detectTapGestures(onDoubleTap = { player?.let { if (it.isPlaying) it.pause() else it.play() } })
+                }
+                .pointerInput(player) {
+                    var total = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragEnd = {
+                            if (total < -140f) player?.seekToNextMediaItem()
+                            if (total > 140f) player?.seekToPreviousMediaItem()
+                        },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            total += amount
+                        },
+                    )
+                },
+        )
+
+        // 4. The controls.
+        if (landscape) {
+            Row(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
+                Spacer(Modifier.weight(0.52f))
+                Column(Modifier.weight(0.48f).fillMaxHeight()) {
+                    DriveTopBar(clock, carName, playing, ember, onExit)
+                    Spacer(Modifier.weight(1f))
+                    DrivePanel(title, artist, position, duration, playing, ember, large = false, player = player)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                DriveTopBar(clock, carName, playing, ember, onExit)
+                Spacer(Modifier.weight(1f))
+                DrivePanel(title, artist, position, duration, playing, ember, large = true, player = player)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DriveTopBar(clock: LocalTime, carName: String?, playing: Boolean, ember: Color, onExit: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                clock.format(DateTimeFormatter.ofPattern("h:mm")),
+                style = TextStyle(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, fontSize = 40.sp, color = DriveCream),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LiveEqualizer(playing = playing, color = ember, size = 16.dp)
+                Spacer(Modifier.size(8.dp))
                 Text(
-                    artist,
-                    style = TextStyle(fontSize = 20.sp, color = DriveMuted, textAlign = TextAlign.Center),
+                    carName?.let { "Connected to $it" } ?: "Drive mode",
+                    style = TextStyle(fontSize = 15.sp, color = DriveMuted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(18.dp))
-            val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        }
+        Box(
+            Modifier
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(Color(0x99121010))
+                .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                .clickable(onClick = onExit),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(20.dp)) {
+                val w = size.width
+                val stroke = 3.dp.toPx()
+                drawLine(DriveCream, Offset(0f, 0f), Offset(w, w), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                drawLine(DriveCream, Offset(w, 0f), Offset(0f, w), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+    }
+}
+
+/** The glass panel: the song, how far along it is, and the three big buttons. */
+@Composable
+private fun DrivePanel(
+    title: String,
+    artist: String,
+    position: Long,
+    duration: Long,
+    playing: Boolean,
+    ember: Color,
+    large: Boolean,
+    player: Player?,
+) {
+    val shape = RoundedCornerShape(36.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xCC17130F), Color(0xEE0D0B09))))
+            .border(1.dp, Color(0x26FFFFFF), shape)
+            .padding(horizontal = 24.dp, vertical = if (large) 24.dp else 18.dp),
+    ) {
+        Text(
+            title,
+            style = TextStyle(fontFamily = SamusicSerif, fontWeight = FontWeight.W700, fontSize = if (large) 34.sp else 28.sp, color = DriveCream),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (artist.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                artist,
+                style = TextStyle(fontSize = if (large) 21.sp else 18.sp, color = DriveMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(if (large) 20.dp else 14.dp))
+        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF2A2621))) {
             Box(
                 Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
+                    .fillMaxWidth(fraction)
+                    .height(8.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF2A2621)),
-            ) {
-                Box(Modifier.fillMaxWidth(fraction).height(6.dp).clip(CircleShape).background(ember))
-            }
-            Spacer(Modifier.weight(0.6f))
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DriveTransport(size = 92.dp, kind = TransportKind.Previous, fill = Color(0xFF1C1916), tint = DriveCream) {
-                    player?.seekToPreviousMediaItem()
-                }
-                DriveTransport(
-                    size = 132.dp,
-                    kind = if (playing) TransportKind.Pause else TransportKind.Play,
-                    fill = ember,
-                    tint = DriveInk,
-                ) { player?.let { if (it.isPlaying) it.pause() else it.play() } }
-                DriveTransport(size = 92.dp, kind = TransportKind.Next, fill = Color(0xFF1C1916), tint = DriveCream) {
-                    player?.seekToNextMediaItem()
-                }
-            }
+                    .background(Brush.horizontalGradient(listOf(ember.copy(alpha = 0.7f), ember))),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(mmss(position), style = TextStyle(fontSize = 14.sp, color = DriveMuted))
+            Text(if (duration > 0) "-" + mmss(duration - position) else "", style = TextStyle(fontSize = 14.sp, color = DriveMuted))
+        }
+        Spacer(Modifier.height(if (large) 14.dp else 8.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val side = if (large) 88.dp else 76.dp
+            val mid = if (large) 128.dp else 104.dp
+            DriveTransport(side, TransportKind.Previous, DriveKey, DriveCream, glow = null) { player?.seekToPreviousMediaItem() }
+            DriveTransport(
+                mid,
+                if (playing) TransportKind.Pause else TransportKind.Play,
+                ember,
+                DriveInk,
+                glow = ember,
+            ) { player?.let { if (it.isPlaying) it.pause() else it.play() } }
+            DriveTransport(side, TransportKind.Next, DriveKey, DriveCream, glow = null) { player?.seekToNextMediaItem() }
         }
     }
 }
 
 private enum class TransportKind { Play, Pause, Next, Previous }
 
-/** A round, drawn button: big enough to hit without looking. */
+/** A round, drawn button: big enough to hit without looking, and it gives under the thumb. */
 @Composable
 private fun DriveTransport(
     size: androidx.compose.ui.unit.Dp,
     kind: TransportKind,
     fill: Color,
     tint: Color,
+    glow: Color?,
     onClick: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, tween(110), label = "driveKey")
     Box(
         Modifier
             .size(size)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .drawBehind {
+                if (glow != null) {
+                    drawCircle(
+                        Brush.radialGradient(listOf(glow.copy(alpha = 0.45f), Color.Transparent), radius = this.size.minDimension * 0.95f),
+                        radius = this.size.minDimension * 0.95f,
+                    )
+                }
+            }
             .clip(CircleShape)
             .background(fill)
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(size * 0.38f)) {

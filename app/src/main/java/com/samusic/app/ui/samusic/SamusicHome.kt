@@ -14,6 +14,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -78,6 +80,7 @@ import java.time.LocalTime
  * greeting for "Make it yours".
  */
 @OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SamusicHomeHeader() {
     val stats by SamusicPrefs.stats.collectAsStateWithLifecycle()
@@ -112,7 +115,10 @@ fun SamusicHomeHeader() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 StreakChip(stats.streak) { heatmap = true }
                 GoalChip(stats.todayMinutes, goal) { heatmap = true }
                 DriveChip { DriveMode.open() }
@@ -156,7 +162,7 @@ private fun DriveChip(onClick: () -> Unit) {
     Row(chipModifier(onClick), verticalAlignment = Alignment.CenterVertically) {
         Text("🚗", fontSize = 15.sp)
         Spacer(Modifier.size(6.dp))
-        Text("Drive", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text("Drive", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
     }
 }
 
