@@ -267,6 +267,7 @@ fun SettingsScreen(
     val showTotalDuration by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
     val playerTheme by AppSettings.playerTheme.collectAsStateWithLifecycle()
     val samusicPalette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
+    val shakeToSkip by AppSettings.shakeToSkip.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val hideLyricsPreview by AppSettings.hideLyricsPreview.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
@@ -1292,6 +1293,17 @@ fun SettingsScreen(
                     selectedIndex = com.samusic.app.ui.theme.SamusicPalette.entries.indexOf(samusicPalette),
                     onSelect = { AppSettings.setSamusicPalette(com.samusic.app.ui.theme.SamusicPalette.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            row("Shake to skip", "shake", "skip", "next", "gesture", "motion") {
+                SettingsRow(
+                    icon = SfIcons.Animation,
+                    title = "Shake to skip",
+                    subtitle = "Give the phone two firm shakes to jump to the next song while Samusic is open",
+                    trailing = {
+                        IosSwitch(checked = shakeToSkip, onCheckedChange = AppSettings::setShakeToSkip)
+                    },
+                    onClick = { AppSettings.setShakeToSkip(!shakeToSkip) },
                 )
             }
             val playerThemeTitle = stringResource(R.string.player_theme)

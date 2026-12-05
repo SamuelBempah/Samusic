@@ -25,6 +25,16 @@ import com.samusic.app.data.settings.AppFont
 val AccentRed = Color(0xFFFA2D48)
 
 /** Samusic's accent palettes: one hot colour on warm ink or paper. */
+/** The palette Auto resolves to at this hour: mint mornings, ocean afternoons, ember evenings, rose nights. */
+internal fun SamusicPalette.resolved(): SamusicPalette = if (this != SamusicPalette.AUTO) this else {
+    when (java.time.LocalTime.now().hour) {
+        in 5..11 -> SamusicPalette.MINT
+        in 12..16 -> SamusicPalette.OCEAN
+        in 17..21 -> SamusicPalette.EMBER
+        else -> SamusicPalette.ROSE
+    }
+}
+
 enum class SamusicPalette(
     val label: String,
     internal val darkPrimary: Long,
@@ -34,6 +44,7 @@ enum class SamusicPalette(
     internal val darkTertiary: Long,
     internal val lightTertiary: Long,
 ) {
+    AUTO("Auto", 0xFFFF7A3D, 0xFFD4470C, 0xFFF0DDB0, 0xFF8A6A1F, 0xFF7BE0C3, 0xFF0E8F74),
     EMBER("Ember", 0xFFFF7A3D, 0xFFD4470C, 0xFFF0DDB0, 0xFF8A6A1F, 0xFF7BE0C3, 0xFF0E8F74),
     MINT("Mint", 0xFF5EEAB0, 0xFF0A8F62, 0xFFE6E2A8, 0xFF7A7420, 0xFFFF8A65, 0xFFC4471D),
     ROSE("Rose", 0xFFFF6B9A, 0xFFC2185B, 0xFFFFD3A6, 0xFF9A5B1A, 0xFF9AD4FF, 0xFF1565A8),
@@ -186,7 +197,7 @@ fun SamusicTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = remember(darkTheme, palette) { samusicColors(palette, darkTheme) },
+        colorScheme = remember(darkTheme, palette) { samusicColors(palette.resolved(), darkTheme) },
         typography = when (font) {
             AppFont.DEFAULT -> SamusicTypography
             AppFont.LEGACY -> LegacyTypography

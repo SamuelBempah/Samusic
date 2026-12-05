@@ -436,6 +436,8 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // After setContent has put the app in place: the splash goes on top.
+        window.decorView.post { showLaunchIntro() }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -536,6 +538,33 @@ class MainActivity : AppCompatActivity() {
      * running a second tap on the widget does not rebuild anything — it arrives
      * here, and [onCreate] never runs again.
      */
+    /** The cold-start splash: a compose layer over the app that removes itself when it ends. */
+    private fun showLaunchIntro() {
+        if (launchIntroShown || AppSettings.reduceAnimation.value) return
+        launchIntroShown = true
+        val view = androidx.compose.ui.platform.ComposeView(this)
+        view.setContent {
+            val palette by AppSettings.samusicPalette.collectAsStateWithLifecycle()
+            SamusicTheme(darkTheme = true, palette = palette) {
+                com.samusic.app.ui.samusic.SamusicIntro(
+                    onFinished = { (view.parent as? android.view.ViewGroup)?.removeView(view) },
+                )
+            }
+        }
+        addContentView(
+            view,
+            android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+    }
+
+    private companion object {
+        /** Once per process: a rotation or theme change recreates the activity but must not replay it. */
+        var launchIntroShown = false
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Replaces what getIntent() returns, so the extra this consumes is the
@@ -1127,6 +1156,8 @@ private fun SamusicApp(
         }
     }
     val controller = rememberMediaController()
+    val shakeToSkip by AppSettings.shakeToSkip.collectAsStateWithLifecycle()
+    com.samusic.app.ui.samusic.ShakeToSkip(enabled = shakeToSkip) { controller?.seekToNextMediaItem() }
     val player = rememberPlayerState(controller)
     val queueUndo by QueueScreenUndo.notice.collectAsStateWithLifecycle()
     // A music video's picture follows this controller's clock — see [MusicVideoEngine].

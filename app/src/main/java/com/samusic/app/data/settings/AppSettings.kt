@@ -666,6 +666,9 @@ object AppSettings {
     /** Samusic's accent palette. */
     val samusicPalette = MutableStateFlow(com.samusic.app.ui.theme.SamusicPalette.EMBER)
 
+    /** Shake the phone to skip to the next song. */
+    val shakeToSkip = MutableStateFlow(false)
+
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
 
@@ -1171,6 +1174,7 @@ object AppSettings {
         }.getOrElse {
             if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.DEFAULT
         }
+        shakeToSkip.value = prefs.getBoolean(KEY_SHAKE_TO_SKIP, false)
         samusicPalette.value = runCatching {
             com.samusic.app.ui.theme.SamusicPalette.valueOf(prefs.getString(KEY_SAMUSIC_PALETTE, null).orEmpty())
         }.getOrDefault(com.samusic.app.ui.theme.SamusicPalette.EMBER)
@@ -1873,6 +1877,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_TOTAL_DURATION, value).apply()
     }
 
+    fun setShakeToSkip(value: Boolean) {
+        shakeToSkip.value = value
+        prefs.edit().putBoolean(KEY_SHAKE_TO_SKIP, value).apply()
+    }
+
     fun setSamusicPalette(value: com.samusic.app.ui.theme.SamusicPalette) {
         samusicPalette.value = value
         prefs.edit().putString(KEY_SAMUSIC_PALETTE, value.name).apply()
@@ -2507,6 +2516,7 @@ object AppSettings {
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"
     private const val KEY_SAMUSIC_PALETTE = "samusic_palette"
+    private const val KEY_SHAKE_TO_SKIP = "shake_to_skip"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
