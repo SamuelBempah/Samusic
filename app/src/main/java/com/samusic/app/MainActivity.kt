@@ -1701,6 +1701,12 @@ private fun SamusicApp(
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
     }
+    // The Offline Stash plays through the same door as every other list.
+    androidx.compose.runtime.SideEffect {
+        com.samusic.app.ui.samusic.Stash.play = { songs, index ->
+            playFrom(songs, index, QueueSource("Offline Stash", PlaybackSourceType.BROWSE, "samusic:stash"))
+        }
+    }
     // Kept for entry points whose rows already carry their origin (notably a
     // collection action fetched before this callback). The explicit wrappers
     // below are preferred because a track's album is not necessarily where it

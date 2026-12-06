@@ -64,6 +64,9 @@ object Stash {
     val offline = MutableStateFlow(false)
     val songs = MutableStateFlow<List<AudioCache.CachedSong>>(emptyList())
 
+    /** Plays a list the way the rest of the app does; set by the main screen. */
+    var play: ((List<com.samusic.app.data.model.Song>, Int) -> Unit)? = null
+
     suspend fun refresh() {
         songs.value = runCatching { AudioCache.cachedSongs() }.getOrDefault(emptyList())
     }
@@ -105,9 +108,8 @@ private fun StashDialog(songs: List<AudioCache.CachedSong>, offline: Boolean, on
     val ready = songs.count { it.complete }
 
     fun play(list: List<AudioCache.CachedSong>, index: Int, shuffle: Boolean) {
-        val controller = DriveMode.player.value as? MediaController ?: return
         val queue = (if (shuffle) list.shuffled() else list).map { it.song }
-        scope.launch { controller.playSongs(queue, if (shuffle) 0 else index) }
+        Stash.play?.invoke(queue, if (shuffle) 0 else index)
         onClose()
     }
 

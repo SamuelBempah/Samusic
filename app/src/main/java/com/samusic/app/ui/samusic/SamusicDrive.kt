@@ -296,10 +296,12 @@ fun DriveHost() {
     DisposableEffect(active) {
         val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
-        val before = activity?.requestedOrientation
         if (active) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
-            if (active && before != null) activity?.requestedOrientation = before
+            // Back to upright, by name. The app is locked to portrait; reading
+            // the activity's current request back and restoring that gave
+            // "unspecified" (which follows the sensor), leaving it sideways.
+            if (active) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 
