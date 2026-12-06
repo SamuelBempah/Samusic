@@ -86,7 +86,7 @@ private fun StatChip(icon: androidx.compose.ui.graphics.vector.ImageVector, text
 fun HeatmapDialog(s: Stats.Snapshot, close: () -> Unit) {
     val goal by Stats.goalMinutes.collectAsState()
     Dialog(onDismissRequest = close) {
-        Column(Modifier.width(560.dp).clip(RoundedCornerShape(22.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).padding(26.dp)) {
+        Column(Modifier.popIn().width(560.dp).clip(RoundedCornerShape(22.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).padding(26.dp)) {
             Text("Your listening", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
             Text("${s.streak}-day streak · longest ${s.longest} · ${s.todayMinutes} min today", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
             val today = LocalDate.now()
@@ -116,7 +116,7 @@ fun MakeItYoursDialog(close: () -> Unit) {
     var name by remember { mutableStateOf(Prefs.str("name", "")) }
     var accent by remember { mutableStateOf(Prefs.int("accent", 0)) }
     Dialog(onDismissRequest = close) {
-        Column(Modifier.width(440.dp).clip(RoundedCornerShape(22.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).padding(26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.popIn().width(440.dp).clip(RoundedCornerShape(22.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(22.dp)).padding(26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Make it yours", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
             Text("Your name", style = MaterialTheme.typography.labelMedium, color = Ink.Muted)
             BasicTextField(
@@ -192,7 +192,7 @@ fun ProfileChooser() {
     val list by com.samusic.desktop.auth.Account.channels.collectAsState()
     val active by com.samusic.desktop.auth.Account.activeKey.collectAsState()
     Dialog(onDismissRequest = { com.samusic.desktop.auth.Account.choosing.value = false }) {
-        Column(Modifier.width(480.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(26.dp)) {
+        Column(Modifier.popIn().width(480.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(26.dp)) {
             Text("Choose a profile", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
             Text("Samusic will use this profile's library, likes and mixes on this PC.", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
             list.forEach { c ->

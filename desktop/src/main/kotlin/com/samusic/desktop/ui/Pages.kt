@@ -61,14 +61,14 @@ private fun SongList(songs: List<Song>, numbered: Boolean = true) {
     val liked by Library.liked.songs.collectAsState()
     Column(Modifier.fillMaxWidth()) {
         songs.forEachIndexed { i, s ->
-            SongRow(
+            Appear(i.coerceAtMost(10)) { SongRow(
                 s, if (numbered) i else null, playing = cur?.videoId == s.videoId,
                 liked = liked.any { it.videoId == s.videoId },
                 onPlay = { Player.playQueue(songs, i) },
                 onLike = { toggleLike(s) },
                 onPlayNext = { Player.playNext(s) },
                 onQueue = { Player.enqueue(s) },
-            )
+            ) }
         }
     }
 }

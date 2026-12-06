@@ -1,6 +1,7 @@
 package com.samusic.desktop
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -16,6 +17,7 @@ import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.samusic.desktop.data.Feed
+import com.samusic.desktop.data.Prefs
 import com.samusic.desktop.play.Player
 import com.samusic.desktop.ui.App
 import com.samusic.desktop.ui.Nav
@@ -43,9 +45,19 @@ fun main(args: Array<String>) {
     com.samusic.desktop.ui.Ink.Ember = androidx.compose.ui.graphics.Color(com.samusic.desktop.data.Accent.entries[com.samusic.desktop.data.Prefs.int("accent", 0).coerceIn(0, 3)].color)
     Updater.check()
     application {
+        val windowState = androidx.compose.runtime.remember { restoredWindow() }
+        androidx.compose.runtime.LaunchedEffect(windowState) {
+            androidx.compose.runtime.snapshotFlow { Triple(windowState.placement, windowState.position, windowState.size) }.collect { (pl, pos, size) ->
+                Prefs.setStr("win.placement", pl.name)
+                if (pl == androidx.compose.ui.window.WindowPlacement.Floating && pos is androidx.compose.ui.window.WindowPosition.Absolute) {
+                    Prefs.setStr("win.x", pos.x.value.toInt().toString()); Prefs.setStr("win.y", pos.y.value.toInt().toString())
+                    Prefs.setStr("win.w", size.width.value.toInt().toString()); Prefs.setStr("win.h", size.height.value.toInt().toString())
+                }
+            }
+        }
         Window(
             onCloseRequest = ::exitApplication, title = "Samusic", icon = androidx.compose.ui.res.painterResource("icon.png"),
-            state = rememberWindowState(size = DpSize(1360.dp, 860.dp)),
+            state = windowState,
             onPreviewKeyEvent = { e ->
                 if (e.type != KeyEventType.KeyDown) false else when {
                     e.key == Key.Escape && Nav.stageOpen -> { Nav.stageOpen = false; true }
@@ -66,4 +78,22 @@ fun main(args: Array<String>) {
             }
         }
     }
+}
+
+
+/** Where the window was left: maximized unless it was last a smaller window, and never off the screen. */
+private fun restoredWindow(): androidx.compose.ui.window.WindowState {
+    val placement = runCatching { androidx.compose.ui.window.WindowPlacement.valueOf(Prefs.str("win.placement", "Maximized")) }
+        .getOrDefault(androidx.compose.ui.window.WindowPlacement.Maximized)
+    val b = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    val w = Prefs.int("win.w", 1360).coerceIn(900, b.width)
+    val h = Prefs.int("win.h", 860).coerceIn(600, b.height)
+    val x = Prefs.int("win.x", Int.MIN_VALUE)
+    val y = Prefs.int("win.y", Int.MIN_VALUE)
+    val onScreen = x != Int.MIN_VALUE && y != Int.MIN_VALUE && x >= b.x - 50 && y >= b.y - 10 && x + 200 <= b.x + b.width && y + 100 <= b.y + b.height
+    return androidx.compose.ui.window.WindowState(
+        placement = if (placement == androidx.compose.ui.window.WindowPlacement.Fullscreen) placement else placement,
+        position = if (onScreen) androidx.compose.ui.window.WindowPosition(x.dp, y.dp) else androidx.compose.ui.window.WindowPosition.Aligned(Alignment.Center),
+        size = DpSize(w.dp, h.dp),
+    )
 }

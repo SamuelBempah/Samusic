@@ -258,8 +258,17 @@ fun Card(item: ShelfItem, wide: Boolean = false, size: androidx.compose.ui.unit.
 
 @Composable
 fun Loading() {
-    Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
-        Text("Loading…", style = MaterialTheme.typography.titleMedium, color = Ink.Muted)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Box(Modifier.width(220.dp).height(26.dp).clip(RoundedCornerShape(8.dp)).background(Ink.Surface).shimmer())
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            repeat(6) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(188.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Surface).shimmer())
+                    Box(Modifier.width(140.dp).height(14.dp).clip(RoundedCornerShape(6.dp)).background(Ink.Surface).shimmer())
+                    Box(Modifier.width(90.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(Ink.Surface).shimmer())
+                }
+            }
+        }
     }
 }
 

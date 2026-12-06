@@ -223,7 +223,8 @@ private fun StageSeek(color: Color) {
     val pos by Player.positionMs.collectAsState()
     val dur by Player.durationMs.collectAsState()
     var drag by remember { mutableStateOf<Float?>(null) }
-    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val raw = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val frac by animateFloatAsState(raw, tween(170, easing = LinearEasing), label = "seek")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(fmtTime(((drag ?: frac) * dur).toLong()), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.width(46.dp))
         Thin(drag ?: frac, { drag = it }, Modifier.weight(1f), onDone = { drag?.let { Player.seek((it * dur).toLong()) }; drag = null })
@@ -299,7 +300,6 @@ private fun StageLyrics(lines: List<LyricLine>, modifier: Modifier, color: Color
                 l.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = if (d == 0) Ink.Text else Ink.Text,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp)
                     .graphicsLayer { this.alpha = alpha; scaleX = sc; scaleY = sc; transformOrigin = TransformOrigin(0f, 0.5f) }
-                    .then(if (blurDp > 0.1f) Modifier.blur(blurDp.dp) else Modifier)
                     .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { Player.seek(l.timeMs) },
             )
         }

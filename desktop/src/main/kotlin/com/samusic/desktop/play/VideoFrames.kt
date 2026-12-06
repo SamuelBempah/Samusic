@@ -94,6 +94,7 @@ class VideoFrames(
         }
     }
 
+    private var scratch = ByteArray(0)
     private var bw = 0
     private var bh = 0
 
@@ -102,9 +103,9 @@ class VideoFrames(
     private fun toBitmap(pixels: IntArray, width: Int, height: Int): ImageBitmap {
         val bmp = Bitmap()
         bmp.allocPixels(ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.PREMUL, null), width, height))
-        val bytes = java.nio.ByteBuffer.allocate(pixels.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        bytes.asIntBuffer().put(pixels)
-        bmp.installPixels(bytes.array())
+        if (scratch.size != pixels.size * 4) scratch = ByteArray(pixels.size * 4)
+        java.nio.ByteBuffer.wrap(scratch).order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(pixels)
+        bmp.installPixels(scratch.copyOf())
         return bmp.asComposeImageBitmap()
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +70,12 @@ fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop:
     ) {
         Icon(Icons.Rounded.MusicNote, null, tint = Ink.Line, modifier = Modifier.fillMaxSize(0.35f))
         if (!url.isNullOrBlank()) {
-            AsyncImage(model = sharp(url, px), contentDescription = null, contentScale = crop, modifier = Modifier.fillMaxSize())
+            val shown = remember(url) { androidx.compose.animation.core.Animatable(0f) }
+            AsyncImage(
+                model = sharp(url, px), contentDescription = null, contentScale = crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value },
+            )
+            LaunchedEffect(url) { shown.animateTo(1f, tween(380)) }
         }
     }
 }
@@ -116,7 +122,7 @@ fun IconBtn(
         modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (hovered) Ink.Text.copy(alpha = 0.10f) else background)
+            .background(animateColorAsState(if (hovered) Ink.Text.copy(alpha = 0.10f) else background, tween(140), label = "ib").value)
             .hoverable(source)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -132,11 +138,14 @@ fun Pill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, fill
         modifier
             .clip(shape)
             .background(
-                when {
-                    filled -> if (hovered) Ink.Cream else Ink.Text
-                    hovered -> Ink.Text.copy(alpha = 0.14f)
-                    else -> Ink.Text.copy(alpha = 0.07f)
-                },
+                animateColorAsState(
+                    when {
+                        filled -> if (hovered) Ink.Cream else Ink.Text
+                        hovered -> Ink.Text.copy(alpha = 0.14f)
+                        else -> Ink.Text.copy(alpha = 0.07f)
+                    },
+                    tween(150), label = "pill",
+                ).value,
             )
             .then(if (filled) Modifier else Modifier.border(1.dp, Ink.Line, shape))
             .hoverable(source)
@@ -157,8 +166,8 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .clip(shape)
-            .background(if (selected) Ink.Ember else if (hovered) Ink.Raised else Ink.Surface)
-            .border(1.dp, if (selected) Ink.Ember else Ink.Line, shape)
+            .background(animateColorAsState(if (selected) Ink.Ember else if (hovered) Ink.Raised else Ink.Surface, tween(200), label = "chip").value)
+            .border(1.dp, animateColorAsState(if (selected) Ink.Ember else Ink.Line, tween(200), label = "chipb").value, shape)
             .hoverable(source)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -210,11 +219,14 @@ private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolea
             .fillMaxWidth()
             .clip(shape)
             .background(
-                when {
-                    playing -> Ink.Ember.copy(alpha = 0.12f)
-                    hovered -> Ink.Text.copy(alpha = 0.06f)
-                    else -> Color.Transparent
-                },
+                animateColorAsState(
+                    when {
+                        playing -> Ink.Ember.copy(alpha = 0.12f)
+                        hovered -> Ink.Text.copy(alpha = 0.06f)
+                        else -> Color.Transparent
+                    },
+                    tween(150), label = "row",
+                ).value,
             )
             .hoverable(source)
             .pointerInput(song.videoId) { detectTapGestures(onDoubleTap = { onPlay() }, onTap = { onPlay() }) }

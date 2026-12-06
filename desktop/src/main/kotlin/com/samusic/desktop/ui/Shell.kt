@@ -110,7 +110,7 @@ fun App() {
             AnimatedVisibility(Nav.queueOpen, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) { QueuePanel() }
         }
         Dock(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 18.dp))
-        AnimatedVisibility(Nav.stageOpen, enter = fadeIn(), exit = fadeOut()) { Stage() }
+        AnimatedVisibility(Nav.stageOpen, enter = fadeIn(androidx.compose.animation.core.tween(260)), exit = fadeOut(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 8 }) { Stage() }
         TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
         NightTint()
@@ -195,12 +195,20 @@ private fun Dock(modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).clickable(enabled = s != null) { Nav.stageOpen = true }, verticalAlignment = Alignment.CenterVertically) {
-            Cover(s?.thumbnailUrl, Modifier.size(54.dp), radius = 12.dp)
-            Column(Modifier.padding(horizontal = 14.dp)) {
-                Text(s?.title ?: "Nothing playing", style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            androidx.compose.animation.AnimatedContent(s?.videoId, transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(280)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), 0.85f)) togetherWith fadeOut(androidx.compose.animation.core.tween(120)) }, label = "dockcover") {
+                Cover(s?.thumbnailUrl, Modifier.size(54.dp), radius = 12.dp)
+            }
+            Column(Modifier.padding(horizontal = 14.dp).weight(1f, fill = false)) {
+                androidx.compose.animation.AnimatedContent(s?.title ?: "Nothing playing", transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 2 }) togetherWith (fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 2 }) }, label = "docktitle") { t ->
+                    Text(t, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Text(Player.message.collectAsState().value ?: s?.artist ?: "Pick a song", style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (s != null) IconBtn(if (liked.any { it.videoId == s.videoId }) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", { toggleLike(s) }, size = 36.dp, tint = if (liked.any { it.videoId == s.videoId }) Ink.Ember else Ink.Muted)
+            if (s != null) {
+                val on = liked.any { it.videoId == s.videoId }
+                val pop by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.999f, androidx.compose.animation.core.spring(0.35f, 500f), label = "heart")
+                IconBtn(if (on) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", { toggleLike(s) }, Modifier.graphicsLayer { scaleX = pop; scaleY = pop }, size = 36.dp, tint = if (on) Ink.Ember else Ink.Muted)
+            }
         }
         Column(Modifier.weight(1.4f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -233,7 +241,8 @@ private fun sliderColors() = SliderDefaults.colors(thumbColor = Ink.Ember, activ
 @Composable
 private fun Seek(pos: Long, dur: Long, modifier: Modifier) {
     var drag by remember { mutableStateOf<Float?>(null) }
-    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val raw = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    val frac by androidx.compose.animation.core.animateFloatAsState(raw, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearEasing), label = "seek")
     Thin(drag ?: frac, { drag = it }, modifier.padding(horizontal = 6.dp), onDone = { drag?.let { Player.seek((it * dur).toLong()) }; drag = null })
 }
 
