@@ -33,6 +33,13 @@ if not apks:
 json.dump({"version": version, "notes": notes, "apks": apks}, open(os.path.join(work, "latest.json"), "w"), indent=2)
 PY
 
+# Keep the PC app's files that already live on the branch.
+KEEP="$(mktemp -d)"
+if git clone -q --depth 1 -b updates "$(git -C "$ROOT" remote get-url "$REMOTE")" "$KEEP" 2>/dev/null; then
+  cp -f "$KEEP"/Samusic-Desktop-* "$KEEP"/desktop.json "$WORK"/ 2>/dev/null || true
+fi
+rm -rf "$KEEP"
+
 cd "$WORK"
 git init -q -b updates
 git add -A

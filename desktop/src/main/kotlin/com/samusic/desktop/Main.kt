@@ -1,0 +1,46 @@
+package com.samusic.desktop
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.samusic.desktop.data.Feed
+import com.samusic.desktop.play.Player
+import com.samusic.desktop.ui.App
+import com.samusic.desktop.ui.Nav
+import com.samusic.desktop.ui.Route
+import com.samusic.desktop.ui.SamusicTheme
+import com.samusic.desktop.update.Updater
+
+fun main(args: Array<String>) {
+    Feed.demo = "--demo" in args
+    if (!Feed.demo) Boot.init()
+    Updater.check()
+    application {
+        Window(
+            onCloseRequest = ::exitApplication, title = "Samusic",
+            state = rememberWindowState(size = DpSize(1360.dp, 860.dp)),
+            onPreviewKeyEvent = { e ->
+                if (e.type != KeyEventType.KeyDown) false else when {
+                    e.key == Key.Escape && Nav.stageOpen -> { Nav.stageOpen = false; true }
+                    e.isCtrlPressed && e.key == Key.K -> { Nav.go(Route.Search()); true }
+                    e.isCtrlPressed && e.key == Key.DirectionRight -> { Player.next(); true }
+                    e.isCtrlPressed && e.key == Key.DirectionLeft -> { Player.previous(); true }
+                    e.key == Key.MediaPlayPause -> { Player.toggle(); true }
+                    else -> false
+                }
+            },
+        ) {
+            SamusicTheme { App() }
+        }
+    }
+}
