@@ -145,13 +145,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun MusicVideo(videoId: String, fit: Boolean, onRenderedChanged: (Boolean) -> Unit, modifier: Modifier) =
         AndroidMusicVideo(videoId, fit, onRenderedChanged, modifier)
 
-    override suspend fun backdropVideoFor(song: Song): String? = try {
-        YtMusicRepository.resolveVideo(song)?.videoId
-    } catch (e: kotlinx.coroutines.CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
+    override suspend fun backdropVideoFor(song: Song): String? = MusicVideoEngine.videoFor(song)
 
     override fun setBackdropVideo(audioId: String?, videoId: String?) =
         MusicVideoEngine.setBackdrop(audioId, videoId)

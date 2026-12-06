@@ -91,7 +91,7 @@ object CanvasRepository {
         val spotifyDisabled = AppSettings.disableSpotifyCanvas.value
         val key = cacheKey("song|${song.videoId}", spotifyFirst, spotifyDisabled)
 
-        return resolve(key, album != null) {
+        val found = resolve(key, album != null) {
             if (spotifyFirst) {
                 firstHit(
                     { if (AppSettings.disableSpotifyCanvas.value) null else SpotifyCanvas.search(title, artist, album) },
@@ -108,6 +108,14 @@ object CanvasRepository {
                 ) { it.matches(title, artist, album) }
             }
         }
+        // Remember what was found so it can be brought back offline; and when
+        // nothing is found (no connection is the usual reason), bring back
+        // what was remembered — its bytes are on disk.
+        if (found != null) {
+            CanvasCache.remember(song.videoId, found)
+            return found
+        }
+        return if (com.samusic.app.playback.AudioCache.isOffline()) CanvasCache.recall(song.videoId) else null
     }
 
     /**

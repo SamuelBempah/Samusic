@@ -290,6 +290,19 @@ fun DriveHost() {
         }
     }
 
+    // Drive is a landscape screen: the phone sits in a mount, wide. It turns the
+    // screen sideways while it is open (either way up, as the mount has it) and
+    // hands the choice back to the phone when it closes.
+    DisposableEffect(active) {
+        val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .filterIsInstance<android.app.Activity>().firstOrNull()
+        val before = activity?.requestedOrientation
+        if (active) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        onDispose {
+            if (active && before != null) activity?.requestedOrientation = before
+        }
+    }
+
     AnimatedVisibility(
         visible = active,
         enter = fadeIn(spring(stiffness = 300f)) + scaleIn(initialScale = 0.96f, animationSpec = spring(stiffness = 300f)),
@@ -369,7 +382,7 @@ fun DriveScreen(player: Player?, carName: String?, onExit: () -> Unit) {
         videoId = if (song.isVideo) {
             song.videoId.takeIf { MusicOnlyPlayback.showsPicture(it) }
         } else {
-            runCatching { YtMusicRepository.resolveVideo(song)?.videoId }.getOrNull()
+            runCatching { MusicVideoEngine.videoFor(song) }.getOrNull()
         }
     }
     DisposableEffect(item?.mediaId, videoId) {

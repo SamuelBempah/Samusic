@@ -38,12 +38,14 @@ object CanvasCache {
      * this only needs to outlive one player screen's worth of looping, not
      * a library. [SimpleCache]'s own evictor reclaims the rest.
      */
-    private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
+    private const val CACHE_LIMIT_BYTES = 300L * 1024 * 1024
 
     private lateinit var cache: SimpleCache
+    private var memory: android.content.SharedPreferences? = null
 
     /** Opened once per process, alongside [com.samusic.app.playback.AudioCache.init]. */
     fun init(context: Context) {
+        memory = context.applicationContext.getSharedPreferences("canvas_memory", Context.MODE_PRIVATE)
         cache = SimpleCache(
             File(context.cacheDir, "canvas"),
             LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
@@ -63,4 +65,35 @@ object CanvasCache {
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+
+    /**
+     * Remembers which clip stood behind [songId], so the same clip can be
+     * brought back with no connection: the clip's bytes are already on disk
+     * under its address, but finding the address is the part that needs a
+     * network.
+     */
+    fun remember(songId: String, art: com.samusic.app.data.canvas.CanvasArtwork) {
+        val m = memory ?: return
+        if (songId.isBlank()) return
+        if (m.all.size > 600) m.edit().clear().apply()
+        val o = org.json.JSONObject()
+            .put("u", art.url).put("f", art.fallbackUrl).put("t", art.title).put("a", art.artist)
+            .put("l", art.album).put("s", art.source.name).put("p", art.portraitUrl)
+        m.edit().putString(songId, o.toString()).apply()
+    }
+
+    fun recall(songId: String): com.samusic.app.data.canvas.CanvasArtwork? = runCatching {
+        val o = org.json.JSONObject(memory?.getString(songId, null) ?: return null)
+        fun str(k: String) = o.optString(k, "").takeIf { it.isNotBlank() && it != "null" }
+        com.samusic.app.data.canvas.CanvasArtwork(
+            url = str("u") ?: return null,
+            fallbackUrl = str("f"),
+            title = str("t"),
+            artist = str("a"),
+            album = str("l"),
+            source = runCatching { com.samusic.app.data.canvas.CanvasSource.valueOf(str("s") ?: "") }
+                .getOrDefault(com.samusic.app.data.canvas.CanvasSource.OTHER),
+            portraitUrl = str("p"),
+        )
+    }.getOrNull()
 }

@@ -30,10 +30,14 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.samusic.app.data.Http
+import com.samusic.app.data.canvas.VideoCache
+import com.samusic.app.playback.AudioCache
 import com.samusic.app.data.TrackLog
 import com.samusic.app.data.innertube.InnerTubeXResolver
 import com.samusic.app.data.model.Song
@@ -44,7 +48,9 @@ import com.samusic.app.playback.toSong
 import com.samusic.app.ui.rememberIsForeground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -184,7 +190,10 @@ object MusicVideoEngine {
     val aspect: StateFlow<Float> = _aspect.asStateFlow()
 
     private val controllerListener = object : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refresh()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            refresh()
+            prewarm()
+        }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _playing.value = isPlaying
             sync()
@@ -245,7 +254,8 @@ object MusicVideoEngine {
                 load(id)
                 return
             }
-            noPicture += id
+            // Offline a failure is the missing network, not a verdict on the video.
+            if (!AudioCache.isOffline()) noPicture += id
             unload()
         }
     }
@@ -258,6 +268,7 @@ object MusicVideoEngine {
         controller?.addListener(controllerListener)
         _playing.value = controller?.isPlaying == true
         refresh()
+        prewarm()
     }
 
     /**
@@ -303,6 +314,14 @@ object MusicVideoEngine {
     }
 
     private fun ensurePlayer(context: Context): ExoPlayer = player ?: ExoPlayer.Builder(context)
+        // A picture behind a cover is silent and follows the audio: it does not
+        // need seconds of buffer before it may start, which is most of what made
+        // it slow to appear. Start on a fraction of a second; keep a modest lead.
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(6_000, 20_000, 250, 1_000)
+                .build(),
+        )
         .build()
         .apply {
             volume = 0f
@@ -425,42 +444,76 @@ object MusicVideoEngine {
         val cap = capFor(videoId)
         loadedCap = cap
         loadJob = scope.launch {
-            val stream = try {
-                cachedStream(videoId, cap)
-                    ?: resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: StreamResolveException) {
-                TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
-                if (loadedId != videoId) return@launch
-                loadedId = null
-                // Settled until something changes it: the age gate by a sign-in
-                // (which clears [noPicture]), the rest not at all. A network
-                // failure is asked again on the next surface or track change.
-                if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
-                return@launch
-            } catch (e: Exception) {
-                // Not remembered as pictureless: the next surface or track
-                // change asks again.
-                TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
-                if (loadedId == videoId) loadedId = null
-                return@launch
+            val saved = VideoCache.saved(videoId)
+            // A picture already on disk from first byte to last starts at once,
+            // with no lookup — and works with no connection. Not when a quality
+            // was held that this copy is not.
+            val held = _quality.value.held
+            val local = saved?.takeIf {
+                VideoCache.isComplete(it.key) && (held == null || held == it.height) && cachedStream(videoId, cap) == null
+            }
+            var stream: InnerTubeXResolver.VideoStream? = null
+            var fallback: VideoCache.Saved? = local
+            if (local == null) {
+                try {
+                    stream = streamFor(videoId, cap)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: StreamResolveException) {
+                    TrackLog.w(TAG, "video: no picture (${e.reason}): ${e.message}", about = videoId)
+                    fallback = saved?.takeIf { VideoCache.hasAny(it.key) }
+                    if (fallback == null) {
+                        if (loadedId != videoId) return@launch
+                        loadedId = null
+                        // Settled until something changes it: the age gate by a sign-in
+                        // (which clears [noPicture]), the rest not at all. A network
+                        // failure is asked again on the next surface or track change.
+                        if (e.reason != StreamResolveException.Reason.NETWORK) noPicture += videoId
+                        return@launch
+                    }
+                } catch (e: Exception) {
+                    // Not remembered as pictureless: the next surface or track
+                    // change asks again.
+                    TrackLog.w(TAG, "video: couldn't resolve the picture: ${e.message}", about = videoId)
+                    fallback = saved?.takeIf { VideoCache.hasAny(it.key) }
+                    if (fallback == null) {
+                        if (loadedId == videoId) loadedId = null
+                        return@launch
+                    }
+                }
             }
             if (loadedId != videoId) return@launch
-            // A catalogue track's "video" is its cover held still; nothing to show.
-            if (stream == null || stream.aspect < MIN_VIDEO_ASPECT) {
-                noPicture += videoId
-                loadedId = null
-                return@launch
-            }
             val exo = player ?: return@launch
-            val upstream = OkHttpDataSource.Factory(Http.client)
-                .setDefaultRequestProperties(stream.headers)
-            val source = ProgressiveMediaSource.Factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES))
-                .createMediaSource(MediaItem.fromUri(stream.url))
-            if (stream.aspect > 0f) _aspect.value = stream.aspect
-            _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
-            loadedProfile = stream.profileId
+            val source: MediaSource
+            if (stream != null) {
+                // A catalogue track's "video" is its cover held still; nothing to show.
+                if (stream.aspect < MIN_VIDEO_ASPECT) {
+                    noPicture += videoId
+                    loadedId = null
+                    return@launch
+                }
+                val upstream = OkHttpDataSource.Factory(Http.client)
+                    .setDefaultRequestProperties(stream.headers)
+                val key = VideoCache.keyFor(videoId, stream.height, stream.profileId, stream.mimeType)
+                VideoCache.remember(videoId, key, stream.aspect, stream.height)
+                source = ProgressiveMediaSource.Factory(
+                    VideoCache.factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES)),
+                ).createMediaSource(MediaItem.Builder().setUri(stream.url).setCustomCacheKey(key).build())
+                if (stream.aspect > 0f) _aspect.value = stream.aspect
+                _quality.value = _quality.value.copy(heights = stream.heights, activeHeight = stream.height)
+                loadedProfile = stream.profileId
+            } else {
+                val copy = fallback ?: return@launch
+                // Served from disk; the address is only a name, nothing is fetched
+                // for bytes that are there.
+                val upstream = OkHttpDataSource.Factory(Http.client)
+                source = ProgressiveMediaSource.Factory(
+                    VideoCache.factory(ChunkedDataSource.Factory(upstream, CHUNK_BYTES)),
+                ).createMediaSource(MediaItem.Builder().setUri("https://video.cache.invalid/v").setCustomCacheKey(copy.key).build())
+                if (copy.aspect > 0f) _aspect.value = copy.aspect
+                _quality.value = _quality.value.copy(activeHeight = copy.height)
+                loadedProfile = null
+            }
             val start = audioPosition(controller)
             exo.setMediaSource(source, start + seekLeadMs)
             exo.playWhenReady = controller?.isPlaying == true
@@ -468,6 +521,78 @@ object MusicVideoEngine {
             lastSeekAt = System.currentTimeMillis()
             seekStartedAt = lastSeekAt
             startSync()
+        }
+    }
+
+    private val streamLookups = HashMap<String, Deferred<InnerTubeXResolver.VideoStream?>>()
+
+    /** [videoId]'s stream, asked once however many want it at the same time. */
+    private suspend fun streamFor(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
+        cachedStream(videoId, cap)?.let { return it }
+        val key = "$videoId@$cap"
+        val lookup = streamLookups.getOrPut(key) {
+            scope.async {
+                try {
+                    resolve(videoId, cap)?.also { streams[videoId] = Triple(it, cap, System.currentTimeMillis()) }
+                } finally {
+                    streamLookups.remove(key)
+                }
+            }
+        }
+        return lookup.await()
+    }
+
+    private val videoLookups = HashMap<String, Deferred<String?>>()
+
+    /**
+     * The video that stands behind [song]'s cover: remembered from last time
+     * (instant, and there offline), or found now and remembered. The player
+     * and the next-track prefetch share one lookup.
+     */
+    suspend fun videoFor(song: Song): String? {
+        VideoCache.videoFor(song.videoId)?.let { return it }
+        val lookup = videoLookups.getOrPut(song.videoId) {
+            scope.async {
+                try {
+                    withContext(Dispatchers.IO) { com.samusic.app.data.YtMusicRepository.resolveVideo(song)?.videoId }
+                        ?.also { VideoCache.rememberVideo(song.videoId, it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                } finally {
+                    videoLookups.remove(song.videoId)
+                }
+            }
+        }
+        return lookup.await()
+    }
+
+    /**
+     * Gets the picture for the song playing and the one after it ready before
+     * the cover is even opened: the lookup, and the signed stream address.
+     * That is the wait a listener otherwise sits through at every new song.
+     */
+    private fun prewarm() {
+        if (!AppSettings.videoBackdrop.value) return
+        val c = controller ?: return
+        val cap = if (AppSettings.meteredConnection.value == true) METERED_HEIGHT else BACKDROP_HEIGHT
+        for (index in listOf(c.currentMediaItemIndex, c.nextMediaItemIndex)) {
+            if (index < 0 || index >= c.mediaItemCount) continue
+            val song = runCatching { c.getMediaItemAt(index).toSong() }.getOrNull() ?: continue
+            if (song.isVideo) continue
+            scope.launch {
+                val id = videoFor(song) ?: return@launch
+                if (id in noPicture) return@launch
+                if (VideoCache.saved(id)?.let { VideoCache.isComplete(it.key) } == true) return@launch
+                try {
+                    streamFor(id, cap)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The player asks again when it needs it.
+                }
+            }
         }
     }
 
@@ -564,7 +689,7 @@ object MusicVideoEngine {
     /** Where Auto opens, as on the web player: the top of YouTube's H.264 ladder. */
     private const val AUTO_HEIGHT = 1080
     private const val METERED_HEIGHT = 480
-    private const val BACKDROP_HEIGHT = 1080
+    private const val BACKDROP_HEIGHT = 720
     private const val KEY_QUALITY = "quality"
 
     /** The same as the audio's: googlevideo's ways of refusing a URL. */

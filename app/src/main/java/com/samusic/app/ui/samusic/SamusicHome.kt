@@ -121,6 +121,7 @@ fun SamusicHomeHeader() {
                 StreakChip(stats.streak) { heatmap = true }
                 GoalChip(stats.todayMinutes, goal) { heatmap = true }
                 DriveChip { DriveMode.open() }
+                StashChip { Stash.open.value = true }
             }
         }
         ConfettiBurst(burst, Modifier.matchParentSize())
@@ -162,6 +163,22 @@ private fun DriveChip(onClick: () -> Unit) {
         Text("🚗", fontSize = 15.sp)
         Spacer(Modifier.size(6.dp))
         Text("Drive", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun StashChip(onClick: () -> Unit) {
+    val songs by Stash.songs.collectAsStateWithLifecycle()
+    Row(chipModifier(onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text("🎧", fontSize = 15.sp)
+        Spacer(Modifier.size(6.dp))
+        Text(
+            text = if (songs.isEmpty()) "Stash" else "Stash · ${songs.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

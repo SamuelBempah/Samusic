@@ -552,6 +552,7 @@ class MainActivity : AppCompatActivity() {
             SamusicTheme(darkTheme = true, palette = palette) {
                 com.samusic.app.ui.samusic.SamusicOverlay()
                 com.samusic.app.ui.samusic.DriveHost()
+                com.samusic.app.ui.samusic.StashHost()
             }
         }
         addContentView(
