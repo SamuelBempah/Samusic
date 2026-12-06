@@ -26,6 +26,7 @@ import com.samusic.desktop.update.Updater
 fun main(args: Array<String>) {
     Feed.demo = "--demo" in args
     if ("--stage" in args) Nav.stageOpen = true
+    if ("--settings" in args) Nav.go(Route.Settings)
     if (!Feed.demo) Boot.init()
     if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
     com.samusic.desktop.data.Stats.start()

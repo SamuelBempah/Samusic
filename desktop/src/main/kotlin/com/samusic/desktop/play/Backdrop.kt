@@ -43,6 +43,9 @@ object Backdrop {
     private val video = VideoFrames(width = 960, height = 540, fps = 24)
 
     private val wanted = MutableStateFlow(false)
+    private val _status = MutableStateFlow("")
+    /** Why there is no picture, when there is none. */
+    val status: StateFlow<String> = _status.asStateFlow()
 
     private val _kind = MutableStateFlow(Kind.None)
     val kind: StateFlow<Kind> = _kind.asStateFlow()
@@ -83,6 +86,7 @@ object Backdrop {
         video.stop()
         _kind.value = Kind.None
         val song = r.song ?: return
+        _status.value = ""
         if (!r.on || (!r.video && !r.canvas)) return
         job = scope.launch {
             try {
@@ -107,6 +111,7 @@ object Backdrop {
     }
 
     private suspend fun showVideo(song: Song) {
+        _status.value = "Looking for the video…"
         val id = synchronized(videoIds) { videoIds.containsKey(song.videoId) }.let { known ->
             if (known) synchronized(videoIds) { videoIds[song.videoId] }
             else {
@@ -115,15 +120,24 @@ object Backdrop {
                 synchronized(videoIds) { videoIds[song.videoId] = found }
                 found
             }
-        } ?: return
-        val stream = runCatching { InnerTubeXResolver.extractVideo(id, 720) }.getOrNull() ?: return
-        // A catalogue track's "video" is its cover held still; and JavaFX decodes only H.264 in MP4.
-        if (stream.aspect < 1.2f || !stream.mimeType.contains("mp4", ignoreCase = true)) return
+        } ?: run { _status.value = "No music video found"; return }
+        // JavaFX decodes only H.264 in MP4, so ask again, skipping the clients that hand out other codecs.
+        var stream: InnerTubeXResolver.VideoStream? = null
+        val skip = HashSet<String>()
+        for (attempt in 0 until 5) {
+            val got = runCatching { InnerTubeXResolver.extractVideo(id, if (attempt < 3) 720 else 480, skip) }.getOrNull()
+            if (got == null) { _status.value = "No video stream for this song"; return }
+            if (got.aspect < 1.2f) { _status.value = "This song's video is just its cover"; return }
+            if (got.mimeType.contains("mp4", ignoreCase = true)) { stream = got; break }
+            skip += got.profileId
+        }
+        val st = stream ?: run { _status.value = "Video only comes in a format this player can't decode"; return }
+        _status.value = "Video"
         val start = audioClock(song, id)
-        video.load(StreamProxy.serve(stream.url, stream.headers, "mp4"), start, Player.playing.value) {
+        video.load(StreamProxy.serve(st.url, st.headers, "mp4"), start, Player.playing.value) {
             if (_kind.value == Kind.Video) _kind.value = Kind.None
         }
-        _aspect.value = stream.aspect
+        _aspect.value = st.aspect
         _kind.value = Kind.Video
         follow(song, id)
     }

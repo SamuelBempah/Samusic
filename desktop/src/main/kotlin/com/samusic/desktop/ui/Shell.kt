@@ -49,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -75,7 +77,10 @@ import com.samusic.desktop.update.Updater
 
 @Composable
 fun App() {
-    Box(Modifier.fillMaxSize().background(Ink.Bg)) {
+    Box(Modifier.fillMaxSize().background(Ink.Bg).drawBehind {
+        drawCircle(Brush.radialGradient(listOf(Ink.Ember.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * 0.72f, -40f), size.width * 0.55f), size.width * 0.55f, Offset(size.width * 0.72f, -40f))
+        drawCircle(Brush.radialGradient(listOf(Ink.EmberDeep.copy(alpha = 0.08f), Color.Transparent), Offset(0f, size.height), size.width * 0.4f), size.width * 0.4f, Offset(0f, size.height))
+    }) {
         Row(Modifier.fillMaxSize()) {
             Sidebar()
             Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -91,6 +96,7 @@ fun App() {
                         when (r) {
                             is Route.Home -> HomePage()
                             is Route.Explore -> ExplorePage()
+                            is Route.Settings -> SettingsPage()
                             is Route.Mood -> MoodPage(r)
                             is Route.Search -> SearchPage(r.query)
                             is Route.Library -> LibraryPage(r.tab)
@@ -107,7 +113,8 @@ fun App() {
         AnimatedVisibility(Nav.stageOpen, enter = fadeIn(), exit = fadeOut()) { Stage() }
         TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
-        if (Nav.settingsOpen) SettingsDialog()
+        NightTint()
+        BreakReminder(Modifier.align(Alignment.BottomCenter).padding(bottom = 130.dp))
     }
 }
 
@@ -116,7 +123,7 @@ private fun Sidebar() {
     val cur = Nav.current
     val liked by Library.liked.songs.collectAsState()
     Column(
-        Modifier.width(232.dp).fillMaxHeight().background(Ink.Panel).padding(horizontal = 14.dp, vertical = 22.dp),
+        Modifier.width(232.dp).fillMaxHeight().background(Brush.verticalGradient(listOf(Ink.Panel.copy(alpha = 0.92f), Ink.Bg.copy(alpha = 0.7f)))).padding(horizontal = 14.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.padding(start = 10.dp, bottom = 26.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -135,7 +142,7 @@ private fun Sidebar() {
         NavItem(Icons.Rounded.History, "Recently played", false) { Nav.go(Route.Library(1)) }
         Spacer(Modifier.weight(1f))
         AccountTile()
-        NavItem(Icons.Rounded.Settings, "Settings", false) { Nav.settingsOpen = true }
+        NavItem(Icons.Rounded.Settings, "Settings", cur is Route.Settings) { Nav.go(Route.Settings) }
     }
 }
 
@@ -181,7 +188,9 @@ private fun Dock(modifier: Modifier) {
     val s = song
     Row(
         modifier.fillMaxWidth(0.82f).height(84.dp).clip(RoundedCornerShape(26.dp))
-            .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Ink.Line, RoundedCornerShape(26.dp)).padding(horizontal = 16.dp),
+            .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Brush.horizontalGradient(listOf(Ink.Line, Ink.Ember.copy(alpha = if (playing) 0.55f else 0.15f), Ink.Line)), RoundedCornerShape(26.dp))
+            .drawBehind { val f = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).clickable(enabled = s != null) { Nav.stageOpen = true }, verticalAlignment = Alignment.CenterVertically) {

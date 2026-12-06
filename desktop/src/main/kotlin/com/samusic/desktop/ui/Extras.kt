@@ -155,7 +155,8 @@ fun TrackBanner(modifier: Modifier) {
         delay(3200)
         shown = null
     }
-    AnimatedVisibility(shown != null && !Nav.stageOpen, modifier, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
+    val on by com.samusic.desktop.data.Settings.trackBanner.collectAsState()
+    AnimatedVisibility(on && shown != null && !Nav.stageOpen, modifier, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
         val s = shown
         Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Ink.Raised).border(1.dp, Ink.Line, RoundedCornerShape(18.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Cover(s?.thumbnailUrl, Modifier.size(44.dp), radius = 10.dp)

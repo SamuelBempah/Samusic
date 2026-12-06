@@ -166,12 +166,14 @@ fun Stage() {
                 ) {
                     Box(Modifier.size(340.dp).drawBehind { drawCircle(Brush.radialGradient(listOf(ambient.copy(alpha = 0.55f), Color.Transparent), center, size.minDimension * 0.85f), size.minDimension * 0.85f) }) {
                         val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(1f, 1.02f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p")
-                        Cover(s?.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) pulse else 1f; scaleX = k; scaleY = k }.shadow(36.dp, RoundedCornerShape(26.dp), ambientColor = ambient, spotColor = ambient), radius = 26.dp)
+                        Cover(s?.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) pulse else 1f; scaleX = k; scaleY = k }.shadow(36.dp, RoundedCornerShape(26.dp), ambientColor = ambient, spotColor = ambient), radius = 26.dp, px = 1200)
                     }
                 }
                 Spacer(Modifier.height(28.dp))
                 Text(s?.title ?: "", style = MaterialTheme.typography.headlineLarge, fontFamily = SerifFamily, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(s?.artist ?: "", style = MaterialTheme.typography.titleLarge, color = ambient.copy(alpha = 1f).lighten(), maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                val why by Backdrop.status.collectAsState()
+                if (kind == Backdrop.Kind.None && why.isNotBlank()) Text(why, style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp))
                 if (kind != Backdrop.Kind.None) Text(if (kind == Backdrop.Kind.Canvas) "CANVAS" else "MUSIC VIDEO", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(top = 8.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(3f, androidx.compose.ui.unit.TextUnitType.Sp))
                 Spacer(Modifier.height(22.dp))
                 Visualizer(ambient, playing)

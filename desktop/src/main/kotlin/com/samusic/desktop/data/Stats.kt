@@ -21,7 +21,7 @@ object Stats {
     private val days = HashMap<Long, Int>()
     val snapshot = MutableStateFlow(Snapshot())
     val goalMinutes = MutableStateFlow(Prefs.int("goal", 30))
-    val freeze = MutableStateFlow(true)
+    val freeze get() = Settings.streakFreeze
     val goalMet = MutableStateFlow(false)
 
     private fun today() = LocalDate.now().toEpochDay()
@@ -41,6 +41,8 @@ object Stats {
             }
         }
     }
+
+    fun refresh() = publish()
 
     fun setGoal(m: Int) { goalMinutes.value = m; Prefs.setInt("goal", m); publish() }
 

@@ -59,7 +59,7 @@ import com.samusic.app.data.model.Song
 
 /** A cover, with the app's own placeholder behind it so a slow image never leaves a hole. */
 @Composable
-fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop: ContentScale = ContentScale.Crop) {
+fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop: ContentScale = ContentScale.Crop, px: Int = 544) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier.clip(shape).background(
@@ -69,7 +69,7 @@ fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop:
     ) {
         Icon(Icons.Rounded.MusicNote, null, tint = Ink.Line, modifier = Modifier.fillMaxSize(0.35f))
         if (!url.isNullOrBlank()) {
-            AsyncImage(model = url, contentDescription = null, contentScale = crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = sharp(url, px), contentDescription = null, contentScale = crop, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -279,4 +279,14 @@ fun Appear(index: Int = 0, content: @Composable () -> Unit) {
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(index.coerceAtMost(8) * 70L); a.animateTo(1f, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 26f }) { content() }
+}
+
+
+private val sizedTail = Regex("=[wsh]\\d+[^/?]*$")
+
+/** The same picture at [px]: YouTube hands out 60-pixel thumbnails, but its image host will resize on request. */
+fun sharp(url: String, px: Int): String = when {
+    "googleusercontent.com" in url || "ggpht.com" in url -> url.replace(sizedTail, "=w$px-h$px-l90-rj")
+    "i.ytimg.com/vi/" in url -> url.substringBefore('?').replace(Regex("/(default|mqdefault|hqdefault|sddefault)\\.jpg$"), if (px > 480) "/sddefault.jpg" else "/hqdefault.jpg")
+    else -> url
 }

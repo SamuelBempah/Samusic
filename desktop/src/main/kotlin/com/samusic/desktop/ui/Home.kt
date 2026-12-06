@@ -42,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,6 +110,7 @@ fun HomePage() {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize().smoothWheel(state), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 36.dp, end = 36.dp, top = 8.dp, bottom = 150.dp)) {
             item(key = "hero") { Hero(recent) }
+            recent.firstOrNull()?.let { r -> item(key = "featured") { Featured(r) } }
             val list = shelves
             when {
                 list == null -> item { Loading() }
@@ -236,12 +240,12 @@ fun Card(item: ShelfItem, wide: Boolean = false, size: androidx.compose.ui.unit.
         Column {
             Box {
                 Cover(item.thumbnailUrl, Modifier.width(width).height(height), radius = if (artist) 200.dp else 14.dp)
-                if (hovered && !artist) {
-                    Box(
-                        Modifier.align(Alignment.BottomEnd).padding(10.dp).size(44.dp).clip(RoundedCornerShape(50)).background(Ink.Ember),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF1A0B02), modifier = Modifier.size(26.dp)) }
-                }
+                val pop by androidx.compose.animation.core.animateFloatAsState(if (hovered && !artist) 1f else 0f, androidx.compose.animation.core.spring(0.5f, 420f), label = "pop")
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(10.dp).size(46.dp).graphicsLayer { scaleX = pop; scaleY = pop; alpha = pop; translationY = (1f - pop) * 14f }
+                        .shadow(14.dp, RoundedCornerShape(50), spotColor = Ink.Ember).clip(RoundedCornerShape(50)).background(Ink.Ember),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF1A0B02), modifier = Modifier.size(27.dp)) }
             }
             Text(
                 item.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1,
@@ -266,3 +270,29 @@ fun Problem(message: String, retry: () -> Unit) {
         Pill("Try again", retry, filled = true)
     }
 }
+
+
+/** The song you were last on, big, with its own cover blurred into the card. */
+@Composable
+private fun Featured(song: Song) {
+    Lift(Modifier.fillMaxWidth().padding(bottom = 36.dp), onClick = { Player.play(song) }, amount = 1.01f) { hovered ->
+        Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(26.dp)).background(Ink.Surface)) {
+            Cover(song.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f; alpha = 0.55f }.androidxBlur(), radius = 0.dp, px = 300)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg.copy(alpha = 0.35f), 1f to Ink.Bg.copy(alpha = 0.92f))))
+            Row(Modifier.fillMaxSize().padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(song.thumbnailUrl, Modifier.size(146.dp).shadow(24.dp, RoundedCornerShape(18.dp)), radius = 18.dp, px = 600)
+                Column(Modifier.weight(1f).padding(start = 26.dp)) {
+                    Text("CONTINUE LISTENING", style = MaterialTheme.typography.labelSmall, color = Ink.Ember, letterSpacing = androidx.compose.ui.unit.TextUnit(3f, androidx.compose.ui.unit.TextUnitType.Sp))
+                    Text(song.title, style = MaterialTheme.typography.headlineMedium, fontFamily = SerifFamily, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(song.artist, style = MaterialTheme.typography.titleMedium, color = Ink.Muted, maxLines = 1)
+                }
+                val sc by androidx.compose.animation.core.animateFloatAsState(if (hovered) 1.12f else 1f, androidx.compose.animation.core.spring(0.5f, 420f), label = "fp")
+                Box(Modifier.size(64.dp).graphicsLayer { scaleX = sc; scaleY = sc }.shadow(18.dp, RoundedCornerShape(50), spotColor = Ink.Ember).clip(RoundedCornerShape(50)).background(Ink.Ember), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF1A0B02), modifier = Modifier.size(38.dp))
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidxBlur() = this.then(Modifier.blur(28.dp))

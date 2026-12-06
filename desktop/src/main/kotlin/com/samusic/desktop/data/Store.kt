@@ -86,6 +86,10 @@ object Settings {
     val animatedCanvas = flow("animatedCanvas", true)
     val autoplay = flow("autoplay", true)
     val checkUpdates = flow("checkUpdates", true)
+    val trackBanner = flow("trackBanner", true)
+    val nightTint = flow("nightTint", false)
+    val breakReminder = flow("breakReminder", false)
+    val streakFreeze = flow("streakFreeze", true)
     val volume = MutableStateFlow(values["volume"]?.jsonPrimitive?.floatOrNull ?: 0.8f)
 
     fun set(flow: MutableStateFlow<Boolean>, key: String, value: Boolean) {
