@@ -1704,12 +1704,11 @@ private fun SamusicApp(
     // The Offline Stash opens as a playlist page, like any other.
     androidx.compose.runtime.SideEffect {
         com.samusic.app.ui.samusic.Stash.openPage = {
-            val cover = com.samusic.app.ui.samusic.Stash.songs.value.firstOrNull { it.complete }?.song?.thumbnailUrl
             viewModel.openDetail(
                 com.samusic.app.ui.samusic.STASH_BROWSE_ID,
                 "Offline Stash",
                 "Auto playlist",
-                cover,
+                null,
                 BrowseType.PLAYLIST,
             )
         }

@@ -1,10 +1,22 @@
 package com.samusic.app.ui.samusic
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material3.Icon
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,12 +94,7 @@ fun OfflineStashCard() {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = ready.first().song.thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant),
-        )
+        StashCover(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), label = false)
         Spacer(Modifier.width(14.dp))
         Column {
             Text(
@@ -100,6 +107,63 @@ fun OfflineStashCard() {
                 "Playlist · ${ready.size} songs",
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * The Offline Stash's own cover: an ember-to-plum gradient with soft rings
+ * rippling out from a pair of headphones, like a signal that never needed one.
+ * Drawn, not downloaded, so it is there with no connection too.
+ */
+@Composable
+fun StashCover(modifier: Modifier = Modifier, label: Boolean = true) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            drawRect(
+                Brush.linearGradient(
+                    0f to Color(0xFFFF9A4D),
+                    0.5f to Color(0xFFE2562F),
+                    1f to Color(0xFF3B1233),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height),
+                ),
+            )
+            // Rings from the centre, fading as they go.
+            val c = Offset(size.width / 2f, size.height * 0.46f)
+            for (i in 1..4) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.20f - i * 0.04f),
+                    radius = size.minDimension * (0.16f + i * 0.13f),
+                    center = c,
+                    style = Stroke(width = size.minDimension * 0.012f),
+                )
+            }
+            // A soft light from the top corner.
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.2f, 0f),
+                    radius = size.minDimension * 0.9f,
+                ),
+            )
+        }
+        Icon(
+            Icons.Rounded.Headphones,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.fillMaxWidth(0.42f).aspectRatio(1f),
+        )
+        if (label) {
+            Text(
+                "OFFLINE  ·  STASH",
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.85f),
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 3.sp,
+                textAlign = TextAlign.Center,
             )
         }
     }
