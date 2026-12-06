@@ -20,16 +20,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import kotlinx.coroutines.launch
 
-/** Mouse-wheel scrolling that glides instead of stepping. */
-@OptIn(ExperimentalComposeUiApi::class)
-fun Modifier.smoothWheel(state: ScrollableState): Modifier = composed {
-    val scope = rememberCoroutineScope()
-    onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { e ->
-        val dy = e.changes.firstOrNull()?.scrollDelta?.y ?: return@onPointerEvent
-        e.changes.forEach { it.consume() }
-        scope.launch { state.animateScrollBy(dy * 110f, tween(340, easing = FastOutSlowInEasing)) }
-    }
-}
+/** Kept as a name for pages that ask for it; the wheel is left to Compose's own scrolling, which works everywhere. */
+@Suppress("UNUSED_PARAMETER")
+fun Modifier.smoothWheel(state: ScrollableState): Modifier = this
 
 @Composable
 fun SmoothColumn(
