@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.samusic.desktop.data.Feed
 import com.samusic.desktop.play.Player
 import com.samusic.desktop.ui.App
@@ -24,10 +26,11 @@ import com.samusic.desktop.update.Updater
 fun main(args: Array<String>) {
     Feed.demo = "--demo" in args
     if (!Feed.demo) Boot.init()
+    if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
     Updater.check()
     application {
         Window(
-            onCloseRequest = ::exitApplication, title = "Samusic",
+            onCloseRequest = ::exitApplication, title = "Samusic", icon = androidx.compose.ui.res.painterResource("icon.png"),
             state = rememberWindowState(size = DpSize(1360.dp, 860.dp)),
             onPreviewKeyEvent = { e ->
                 if (e.type != KeyEventType.KeyDown) false else when {
@@ -40,7 +43,13 @@ fun main(args: Array<String>) {
                 }
             },
         ) {
-            SamusicTheme { App() }
+            SamusicTheme {
+                var splash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+                    App()
+                    if (splash) com.samusic.desktop.ui.Splash { splash = false }
+                }
+            }
         }
     }
 }

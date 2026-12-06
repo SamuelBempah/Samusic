@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,7 +110,7 @@ fun HomePage() {
             when {
                 list == null -> item { Loading() }
                 list.isEmpty() -> item { Problem(error ?: "Nothing here yet", ::load) }
-                else -> items(list, key = { it.title + it.items.size }) { Shelf(it) }
+                else -> itemsIndexed(list, key = { _, it -> it.title + it.items.size }) { i, sh -> Appear(i) { Shelf(sh) } }
             }
             if (token != null && shelves?.isNotEmpty() == true) item(key = "more") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {

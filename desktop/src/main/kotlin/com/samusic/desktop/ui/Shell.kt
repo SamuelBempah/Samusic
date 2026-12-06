@@ -1,6 +1,7 @@
 package com.samusic.desktop.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -37,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,11 +81,21 @@ fun App() {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar()
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (val r = Nav.current) {
-                        is Route.Home -> HomePage()
-                        is Route.Search -> SearchPage(r.query)
-                        is Route.Library -> LibraryPage(r.tab)
-                        is Route.Detail -> DetailPage(r)
+                    androidx.compose.animation.AnimatedContent(
+                        Nav.current,
+                        transitionSpec = {
+                            (fadeIn(androidx.compose.animation.core.tween(280, 90)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it / 24 }) togetherWith fadeOut(androidx.compose.animation.core.tween(120))
+                        },
+                        label = "page",
+                    ) { r ->
+                        when (r) {
+                            is Route.Home -> HomePage()
+                            is Route.Explore -> ExplorePage()
+                            is Route.Mood -> MoodPage(r)
+                            is Route.Search -> SearchPage(r.query)
+                            is Route.Library -> LibraryPage(r.tab)
+                            is Route.Detail -> DetailPage(r)
+                        }
                     }
                     // fade the page into the dock
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(150.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Ink.Bg))))
@@ -91,7 +103,7 @@ fun App() {
             }
             AnimatedVisibility(Nav.queueOpen, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) { QueuePanel() }
         }
-        Dock(Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+        Dock(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 18.dp))
         AnimatedVisibility(Nav.stageOpen, enter = fadeIn(), exit = fadeOut()) { Stage() }
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
         if (Nav.settingsOpen) SettingsDialog()
@@ -114,12 +126,14 @@ private fun Sidebar() {
         }
         NavItem(Icons.Rounded.Home, "Home", cur is Route.Home) { Nav.go(Route.Home) }
         NavItem(Icons.Rounded.Search, "Search", cur is Route.Search) { Nav.go(Route.Search()) }
+        NavItem(Icons.Rounded.Explore, "Explore", cur is Route.Explore || cur is Route.Mood) { Nav.go(Route.Explore) }
         NavItem(Icons.Rounded.LibraryMusic, "Library", cur is Route.Library) { Nav.go(Route.Library(0)) }
         Spacer(Modifier.height(18.dp))
         Text("YOURS", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp))
         NavItem(Icons.Rounded.Favorite, "Liked · ${liked.size}", false) { Nav.go(Route.Library(0)) }
         NavItem(Icons.Rounded.History, "Recently played", false) { Nav.go(Route.Library(1)) }
         Spacer(Modifier.weight(1f))
+        AccountTile()
         NavItem(Icons.Rounded.Settings, "Settings", false) { Nav.settingsOpen = true }
     }
 }
@@ -175,7 +189,7 @@ private fun Dock(modifier: Modifier) {
                 Text(s?.title ?: "Nothing playing", style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(Player.message.collectAsState().value ?: s?.artist ?: "Pick a song", style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (s != null) IconBtn(if (liked.any { it.videoId == s.videoId }) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", { Library.liked.toggle(s) }, size = 36.dp, tint = if (liked.any { it.videoId == s.videoId }) Ink.Ember else Ink.Muted)
+            if (s != null) IconBtn(if (liked.any { it.videoId == s.videoId }) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Like", { toggleLike(s) }, size = 36.dp, tint = if (liked.any { it.videoId == s.videoId }) Ink.Ember else Ink.Muted)
         }
         Column(Modifier.weight(1.4f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -196,6 +210,7 @@ private fun Dock(modifier: Modifier) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
             Icon(if (vol <= 0.01f) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
             Thin(vol, { Player.setVolume(it); Settings.setVolume(it) }, Modifier.width(110.dp).padding(horizontal = 8.dp))
+            SleepButton()
             IconBtn(Icons.Rounded.OpenInFull, "Stage", { if (s != null) Nav.stageOpen = true }, size = 38.dp, tint = Ink.Ember)
         }
     }
@@ -275,7 +290,10 @@ private fun Stage() {
 
         Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                if (kind == Backdrop.Kind.None) Cover(s?.thumbnailUrl, Modifier.size(260.dp), radius = 22.dp)
+                if (kind == Backdrop.Kind.None) {
+                    val br by androidx.compose.animation.core.rememberInfiniteTransition(label = "br").animateFloat(1f, 1.035f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600), androidx.compose.animation.core.RepeatMode.Reverse), label = "br")
+                    Cover(s?.thumbnailUrl, Modifier.size(260.dp).graphicsLayer { scaleX = br; scaleY = br }, radius = 22.dp)
+                }
                 Spacer(Modifier.height(22.dp))
                 Text(s?.title ?: "", style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2)
                 Text(s?.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Ink.Cream)
@@ -300,11 +318,17 @@ private fun Lyrics(lines: List<LyricLine>, pos: Long, modifier: Modifier) {
     LaunchedEffect(active) { state.animateScrollToItem((active - 3).coerceAtLeast(0)) }
     LazyColumn(state = state, modifier = modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(lines) { i, l ->
-            if (l.isGap) Spacer(Modifier.height(20.dp)) else Text(
-                l.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                color = when { i == active -> Ink.Text; i < active -> Ink.Muted.copy(alpha = 0.5f); else -> Ink.Muted.copy(alpha = 0.7f) },
-                modifier = Modifier.clickable { Player.seek(l.timeMs) },
-            )
+            if (l.isGap) Spacer(Modifier.height(20.dp)) else {
+                val col by androidx.compose.animation.animateColorAsState(
+                    when { i == active -> Ink.Text; i < active -> Ink.Muted.copy(alpha = 0.45f); else -> Ink.Muted.copy(alpha = 0.7f) },
+                    androidx.compose.animation.core.tween(350), label = "lyric",
+                )
+                val sc by androidx.compose.animation.core.animateFloatAsState(if (i == active) 1.06f else 1f, androidx.compose.animation.core.spring(stiffness = 220f), label = "lsc")
+                Text(
+                    l.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = col,
+                    modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }.clickable { Player.seek(l.timeMs) },
+                )
+            }
         }
     }
 }
@@ -382,3 +406,40 @@ fun Thin(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier,
 }
 
 private fun Modifier.onSizeChangedPx(f: (Int) -> Unit) = this.then(Modifier.onSizeChanged { f(it.width) })
+
+@Composable
+private fun AccountTile() {
+    val signedIn by com.samusic.desktop.auth.Account.signedIn.collectAsState()
+    val profile by com.samusic.desktop.auth.Account.profile.collectAsState()
+    val busy by com.samusic.desktop.auth.Account.busy.collectAsState()
+    val msg by com.samusic.desktop.auth.Account.message.collectAsState()
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Surface).padding(12.dp)) {
+        if (signedIn) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Cover(profile?.thumbnailUrl, Modifier.size(38.dp), radius = 50.dp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(profile?.name ?: "Signed in", style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("YouTube Music", style = MaterialTheme.typography.labelSmall, color = Ink.Mint)
+                }
+                IconBtn(Icons.Rounded.Logout, "Sign out", { com.samusic.desktop.auth.Account.signOut() }, size = 32.dp, tint = Ink.Muted)
+            }
+        } else {
+            Text("Sign in for your library, likes and mixes", style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+            Spacer(Modifier.height(10.dp))
+            Pill(if (busy) "Waiting…" else "Sign in", { com.samusic.desktop.auth.Account.signIn() }, Modifier.fillMaxWidth(), filled = true, icon = Icons.Rounded.AccountCircle)
+            msg?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Ink.Cream, modifier = Modifier.padding(top = 8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SleepButton() {
+    var mins by remember { mutableStateOf(0) }
+    LaunchedEffect(mins) {
+        if (mins > 0) { kotlinx.coroutines.delay(mins * 60_000L); if (Player.playing.value) Player.toggle(); mins = 0 }
+    }
+    Box {
+        IconBtn(Icons.Rounded.Bedtime, if (mins == 0) "Sleep timer" else "Sleep in $mins min", { mins = when (mins) { 0 -> 15; 15 -> 30; 30 -> 60; else -> 0 } }, size = 38.dp, tint = if (mins > 0) Ink.Mint else Ink.Muted)
+        if (mins > 0) Text("$mins", style = MaterialTheme.typography.labelSmall, color = Ink.Mint, modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}

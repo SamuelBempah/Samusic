@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,7 +65,7 @@ private fun SongList(songs: List<Song>, numbered: Boolean = true) {
                 s, if (numbered) i else null, playing = cur?.videoId == s.videoId,
                 liked = liked.any { it.videoId == s.videoId },
                 onPlay = { Player.playQueue(songs, i) },
-                onLike = { Library.liked.toggle(s) },
+                onLike = { toggleLike(s) },
                 onPlayNext = { Player.playNext(s) },
                 onQueue = { Player.enqueue(s) },
             )
@@ -139,7 +141,7 @@ private fun TrackLine(s: Song) {
     val cur by Player.current.collectAsState()
     val liked by Library.liked.songs.collectAsState()
     SongRow(s, null, cur?.videoId == s.videoId, liked.any { it.videoId == s.videoId },
-        { Player.play(s) }, { Library.liked.toggle(s) }, { Player.playNext(s) }, { Player.enqueue(s) })
+        { Player.play(s) }, { toggleLike(s) }, { Player.playNext(s) }, { Player.enqueue(s) })
 }
 
 @Composable
@@ -206,18 +208,70 @@ fun LibraryPage(tab: Int) {
     var t by remember { mutableStateOf(tab) }
     val liked by Library.liked.songs.collectAsState()
     val recent by Library.recent.songs.collectAsState()
-    val list = if (t == 0) liked else recent
+    val signedIn by com.samusic.desktop.auth.Account.signedIn.collectAsState()
+    val lib by com.samusic.desktop.auth.Account.library.collectAsState()
+    val list = when (t) { 0 -> liked; 1 -> recent; 2 -> lib?.likedSongs.orEmpty(); else -> emptyList() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Text("Your library", style = MaterialTheme.typography.displaySmall, color = Ink.Text)
-            Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("Liked · ${liked.size}", t == 0) { t = 0 }
                 Chip("Recently played", t == 1) { t = 1 }
+                if (signedIn) { Chip("YouTube Music likes", t == 2) { t = 2 }; Chip("Playlists & albums", t == 3) { t = 3 } }
                 Box(Modifier.weight(1f))
                 if (list.isNotEmpty()) Pill("Play all", { Player.playQueue(list, 0) }, filled = true, icon = Icons.Rounded.PlayArrow)
             }
         }
-        if (list.isEmpty()) item { Hint(if (t == 0) "Tap the heart on a song and it lands here." else "Songs you play show up here.") }
+        if (t == 3) {
+            val shelves = lib?.shelves.orEmpty()
+            if (shelves.isEmpty()) item { Hint("Loading your library…") } else items(shelves) { Shelf(it) }
+        } else if (list.isEmpty()) item { Hint(if (t == 0) "Tap the heart on a song and it lands here." else if (t == 1) "Songs you play show up here." else "Nothing here yet.") }
         else item { SongList(list) }
+    }
+}
+
+/** Likes locally, and on YouTube Music too when signed in. */
+fun toggleLike(s: Song) {
+    val was = Library.liked.contains(s.videoId)
+    Library.liked.toggle(s)
+    com.samusic.desktop.auth.Account.rate(s, !was)
+}
+
+@Composable
+fun ExplorePage() {
+    var sections by remember { mutableStateOf<List<com.samusic.app.data.model.MoodGenreSection>?>(null) }
+    LaunchedEffect(Unit) { Feed.moods().fold({ sections = it }, { sections = emptyList() }) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        item { Text("Explore", style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.padding(bottom = 6.dp)) }
+        item { Text("Moods and genres, picked by YouTube Music", style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 26.dp)) }
+        val list = sections
+        if (list == null) item { Loading() } else if (list.isEmpty()) item { Problem("Couldn't load Explore") { Nav.go(Route.Explore) } }
+        else list.forEach { sec ->
+            item { SectionTitle(sec.title, null, Modifier.padding(bottom = 12.dp)) }
+            item {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 30.dp)) {
+                    sec.items.forEachIndexed { i, m ->
+                        val hue = androidx.compose.ui.graphics.Color.hsv(((m.title.hashCode().mod(360)).toFloat()), 0.55f, 0.55f)
+                        val tint = m.stripeColor?.let { androidx.compose.ui.graphics.Color(it.toInt()) } ?: hue
+                        Lift(Modifier.width(210.dp).height(78.dp), { Nav.go(Route.Mood(m.title, m.browseId, m.params)) }) { hovered ->
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(tint.copy(alpha = if (hovered) 0.95f else 0.8f), Ink.Surface)))) {
+                                Text(m.title, style = MaterialTheme.typography.titleMedium, color = Ink.Text, modifier = Modifier.align(Alignment.CenterStart).padding(start = 18.dp), maxLines = 2)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun MoodPage(r: Route.Mood) {
+    var shelves by remember(r) { mutableStateOf<List<HomeShelf>?>(null) }
+    LaunchedEffect(r) { Feed.moodShelves(r.browseId, r.params).fold({ shelves = it }, { shelves = emptyList() }) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+        item { Text(r.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.padding(bottom = 26.dp)) }
+        val l = shelves
+        if (l == null) item { Loading() } else if (l.isEmpty()) item { Problem("Nothing here") { Nav.back() } } else items(l) { Shelf(it) }
     }
 }

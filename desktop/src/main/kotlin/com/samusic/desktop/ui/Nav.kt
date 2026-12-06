@@ -9,6 +9,8 @@ import com.samusic.app.data.model.BrowseType
 sealed interface Route {
     data object Home : Route
     data class Search(val query: String = "") : Route
+    data object Explore : Route
+    data class Mood(val title: String, val browseId: String, val params: String?) : Route
     data class Library(val tab: Int = 0) : Route
     data class Detail(val browseId: String, val title: String, val subtitle: String, val cover: String?, val type: BrowseType) : Route
 }

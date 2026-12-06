@@ -40,6 +40,13 @@ object Feed {
         if (demo) Result.success(ArtistPage(demoSongs(8), null, demoShelves().take(2), null, "Demo Artist", "An artist.", "1.2M subscribers", "3.4M monthly listeners"))
         else YtMusicRepository.artistPage(browseId)
 
+    suspend fun moods(): Result<List<com.samusic.app.data.model.MoodGenreSection>> =
+        if (demo) Result.success(listOf(com.samusic.app.data.model.MoodGenreSection("Moods", listOf("Chill", "Workout", "Focus", "Party", "Sleep", "Romance").mapIndexed { i, t -> com.samusic.app.data.model.MoodGenre(t, "m$i", null) })))
+        else YtMusicRepository.moodAndGenres()
+
+    suspend fun moodShelves(browseId: String, params: String?): Result<List<HomeShelf>> =
+        if (demo) Result.success(demoShelves()) else YtMusicRepository.moodGenreShelves(browseId, params)
+
     // ---- sample data ----------------------------------------------------
 
     private val titles = listOf(

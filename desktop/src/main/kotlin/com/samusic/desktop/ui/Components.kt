@@ -34,6 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -212,10 +216,10 @@ fun SongRow(
     ) {
         if (index != null) {
             Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (playing) "♪" else (index + 1).toString(),
+                if (playing) Equalizer() else Text(
+                    (index + 1).toString(),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (playing) Ink.Ember else Ink.Muted,
+                    color = Ink.Muted,
                 )
             }
         }
@@ -248,4 +252,24 @@ fun SongRow(
             modifier = Modifier.width(52.dp).padding(start = 6.dp),
         )
     }
+}
+
+/** Three bars that dance while a song plays. */
+@Composable
+fun Equalizer(modifier: Modifier = Modifier, color: Color = Ink.Ember) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "eq")
+    val hs = listOf(520, 380, 640).mapIndexed { i, ms ->
+        t.animateFloat(0.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(ms), androidx.compose.animation.core.RepeatMode.Reverse, androidx.compose.animation.core.StartOffset(i * 120)), label = "b$i")
+    }
+    Row(modifier.size(18.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        hs.forEach { h -> Box(Modifier.width(4.dp).fillMaxHeight(h.value).clip(RoundedCornerShape(2.dp)).background(color)) }
+    }
+}
+
+/** Fades and rises into place, a beat after [index]. */
+@Composable
+fun Appear(index: Int = 0, content: @Composable () -> Unit) {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(index.coerceAtMost(8) * 70L); a.animateTo(1f, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 26f }) { content() }
 }
