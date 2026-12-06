@@ -125,7 +125,10 @@ object Backdrop {
         var stream: InnerTubeXResolver.VideoStream? = null
         val skip = HashSet<String>()
         for (attempt in 0 until 5) {
-            val got = runCatching { InnerTubeXResolver.extractVideo(id, if (attempt < 3) 720 else 480, skip) }.getOrNull()
+            val cap = if (attempt < 3) 720 else 480
+            // Asked plainly, then as age-restricted — the phone does the same, and some videos only answer the second way.
+            val got = runCatching { InnerTubeXResolver.extractVideo(id, cap, skip) }.getOrNull()
+                ?: runCatching { InnerTubeXResolver.extractVideo(id, cap, skip, ageRestricted = true) }.getOrNull()
             if (got == null) { _status.value = "No video stream for this song"; return }
             if (got.aspect < 1.2f) { _status.value = "This song's video is just its cover"; return }
             if (got.mimeType.contains("mp4", ignoreCase = true)) { stream = got; break }

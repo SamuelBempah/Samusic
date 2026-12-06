@@ -40,3 +40,8 @@ fun SmoothColumn(
 ) {
     LazyColumn(modifier.smoothWheel(state), state = state, contentPadding = contentPadding, content = content)
 }
+
+/** Tells [action] whenever the wheel turns over this element, without taking the event. */
+@OptIn(ExperimentalComposeUiApi::class)
+fun Modifier.onWheel(action: () -> Unit): Modifier =
+    onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { action() }

@@ -275,20 +275,25 @@ private fun StageLyrics(lines: List<LyricLine>, modifier: Modifier, color: Color
     }
     val active = lines.indexOfLast { it.timeMs <= pos }.coerceAtLeast(0)
     val state = rememberLazyListState()
-    LaunchedEffect(active) {
+    // Scrolling by hand parks the auto-follow for a few seconds, and lifts the blur so the lines can be read.
+    var lastUser by remember { mutableStateOf(0L) }
+    var browsing by remember { mutableStateOf(false) }
+    LaunchedEffect(lastUser) { if (lastUser != 0L) { browsing = true; kotlinx.coroutines.delay(4500); browsing = false } }
+    LaunchedEffect(active, browsing) {
+        if (browsing) return@LaunchedEffect
         val h = state.layoutInfo.viewportSize.height
         state.animateScrollToItem(active, scrollOffset = -(h / 3))
     }
-    SmoothColumn(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    SmoothColumn(modifier.onWheel { lastUser = System.nanoTime() }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.12f to Color.Black, 0.85f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
     }, state = state, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 260.dp, bottom = 400.dp)) {
         itemsIndexed(lines) { i, l ->
             if (l.isGap) { Spacer(Modifier.height(30.dp)); return@itemsIndexed }
             val d = abs(i - active)
-            val blurTarget = if (d == 0) 0f else (d * 1.3f).coerceAtMost(7f)
+            val blurTarget = if (d == 0 || browsing) 0f else (d * 1.3f).coerceAtMost(7f)
             val blurDp by animateFloatAsState(blurTarget, tween(420), label = "blur")
-            val alpha by animateFloatAsState(if (d == 0) 1f else (0.62f - d * 0.1f).coerceAtLeast(0.2f), tween(420), label = "alpha")
+            val alpha by animateFloatAsState(if (d == 0) 1f else if (browsing) 0.85f else (0.62f - d * 0.1f).coerceAtLeast(0.2f), tween(420), label = "alpha")
             val sc by animateFloatAsState(if (d == 0) 1f else 0.9f, spring(0.8f, 260f), label = "sc")
             Text(
                 l.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = if (d == 0) Ink.Text else Ink.Text,
