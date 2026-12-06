@@ -196,6 +196,11 @@ fun SongRow(
     onQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SongMenu(song) { SongRowBody(song, index, playing, liked, onPlay, onLike, onPlayNext, onQueue, modifier) }
+}
+
+@Composable
+private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolean, onPlay: () -> Unit, onLike: () -> Unit, onPlayNext: () -> Unit, onQueue: () -> Unit, modifier: Modifier) {
     val (source, hovered) = hoverState()
     val shape = RoundedCornerShape(12.dp)
     Row(

@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.platform.Font
@@ -20,7 +22,7 @@ object Ink {
     val Line = Color(0xFF332D27)
     val Text = Color(0xFFF3EDE2)
     val Muted = Color(0xFFA39A8B)
-    val Ember = Color(0xFFFF7A3D)
+    var Ember by androidx.compose.runtime.mutableStateOf(Color(0xFFFF7A3D))
     val EmberDeep = Color(0xFFD4470C)
     val Cream = Color(0xFFF0DDB0)
     val Mint = Color(0xFF7BE0C3)

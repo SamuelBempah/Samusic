@@ -3,6 +3,7 @@ package com.samusic.desktop.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,13 +140,17 @@ private fun Modifier.fillMaxHeight2() = this.then(Modifier.height(0.dp).fillMaxS
 private fun Hero(recent: List<Song>) {
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 34.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
-            Text(greeting() + ",", style = MaterialTheme.typography.displayMedium, color = Ink.Text)
+            var yours by remember { mutableStateOf(false) }
+            val nm = displayName()
+            Text(greeting() + if (nm.isBlank()) "," else ", $nm", style = MaterialTheme.typography.displayMedium, color = Ink.Text, modifier = Modifier.clickable { yours = true })
+            if (yours) MakeItYoursDialog { yours = false }
             Text(
                 if (recent.isEmpty()) "Pick something and the room fills with it." else "Pick up where you left off.",
                 style = MaterialTheme.typography.titleLarge,
                 color = Ink.Muted,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            StatsChips()
         }
         if (recent.isNotEmpty()) {
             Column(Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

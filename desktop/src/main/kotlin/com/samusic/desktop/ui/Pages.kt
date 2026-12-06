@@ -210,14 +210,16 @@ fun LibraryPage(tab: Int) {
     val recent by Library.recent.songs.collectAsState()
     val signedIn by com.samusic.desktop.auth.Account.signedIn.collectAsState()
     val lib by com.samusic.desktop.auth.Account.library.collectAsState()
-    val list = when (t) { 0 -> liked; 1 -> recent; 2 -> lib?.likedSongs.orEmpty(); else -> emptyList() }
+    var hist by remember { mutableStateOf<List<Song>>(emptyList()) }
+    LaunchedEffect(t, signedIn) { if (t == 4 && signedIn) YtHistory.load()?.let { hist = it } }
+    val list = when (t) { 0 -> liked; 1 -> recent; 2 -> lib?.likedSongs.orEmpty(); 4 -> hist; else -> emptyList() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Text("Your library", style = MaterialTheme.typography.displaySmall, color = Ink.Text)
             Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Chip("Liked · ${liked.size}", t == 0) { t = 0 }
                 Chip("Recently played", t == 1) { t = 1 }
-                if (signedIn) { Chip("YouTube Music likes", t == 2) { t = 2 }; Chip("Playlists & albums", t == 3) { t = 3 } }
+                if (signedIn) { Chip("YouTube Music likes", t == 2) { t = 2 }; Chip("Playlists & albums", t == 3) { t = 3 }; Chip("YouTube history", t == 4) { t = 4 } }
                 Box(Modifier.weight(1f))
                 if (list.isNotEmpty()) Pill("Play all", { Player.playQueue(list, 0) }, filled = true, icon = Icons.Rounded.PlayArrow)
             }
@@ -274,4 +276,8 @@ fun MoodPage(r: Route.Mood) {
         val l = shelves
         if (l == null) item { Loading() } else if (l.isEmpty()) item { Problem("Nothing here") { Nav.back() } } else items(l) { Shelf(it) }
     }
+}
+
+private object YtHistory {
+    suspend fun load(): List<Song>? = com.samusic.app.data.YtMusicRepository.history().getOrNull()
 }

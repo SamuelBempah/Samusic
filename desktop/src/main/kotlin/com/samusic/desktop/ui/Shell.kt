@@ -105,6 +105,7 @@ fun App() {
         }
         Dock(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 18.dp))
         AnimatedVisibility(Nav.stageOpen, enter = fadeIn(), exit = fadeOut()) { Stage() }
+        TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
         if (Nav.settingsOpen) SettingsDialog()
     }
@@ -354,6 +355,9 @@ private fun SettingsDialog() {
                 }
                 Pill("Check now", { Updater.check(force = true) })
             }
+            var yours by remember { mutableStateOf(false) }
+            Pill("Name & accent colour", { yours = true })
+            if (yours) MakeItYoursDialog { yours = false }
             Pill("Done", { Nav.settingsOpen = false }, Modifier.align(Alignment.End), filled = true)
         }
     }

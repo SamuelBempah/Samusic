@@ -27,6 +27,8 @@ fun main(args: Array<String>) {
     Feed.demo = "--demo" in args
     if (!Feed.demo) Boot.init()
     if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
+    com.samusic.desktop.data.Stats.start()
+    com.samusic.desktop.ui.Ink.Ember = androidx.compose.ui.graphics.Color(com.samusic.desktop.data.Accent.entries[com.samusic.desktop.data.Prefs.int("accent", 0).coerceIn(0, 3)].color)
     Updater.check()
     application {
         Window(
@@ -38,7 +40,7 @@ fun main(args: Array<String>) {
                     e.isCtrlPressed && e.key == Key.K -> { Nav.go(Route.Search()); true }
                     e.isCtrlPressed && e.key == Key.DirectionRight -> { Player.next(); true }
                     e.isCtrlPressed && e.key == Key.DirectionLeft -> { Player.previous(); true }
-                    e.key == Key.MediaPlayPause -> { Player.toggle(); true }
+                    e.key == Key.MediaPlayPause || (e.key == Key.Spacebar && Nav.current !is Route.Search) -> { Player.toggle(); true }
                     else -> false
                 }
             },
