@@ -65,6 +65,8 @@ private class ActivityOrientation(private val activity: Activity) : ScreenOrient
     }
 }
 
+private const val LOCKED_PORTRAIT = true
+
 private object NoOrientation : ScreenOrientation {
     override fun landscape() = Unit
     override fun portrait() = Unit
@@ -78,6 +80,8 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 actual fun rememberScreenOrientation(): ScreenOrientation {
+    // The app stays upright; only Samusic Drive turns the screen sideways.
+    if (LOCKED_PORTRAIT) return NoOrientation
     val activity = LocalContext.current.findActivity() ?: return NoOrientation
     val orientation = remember(activity) { ActivityOrientation(activity) }
     DisposableEffect(orientation) { onDispose { orientation.release() } }

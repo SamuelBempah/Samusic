@@ -85,6 +85,7 @@ fun SamusicHomeHeader() {
     val stats by SamusicPrefs.stats.collectAsStateWithLifecycle()
     val name by SamusicPrefs.displayName.collectAsStateWithLifecycle()
     val goal by SamusicPrefs.goalMinutes.collectAsStateWithLifecycle()
+    val offline by Stash.offline.collectAsStateWithLifecycle()
     var heatmap by remember { mutableStateOf(false) }
     var yours by remember { mutableStateOf(false) }
     var burst by remember { mutableIntStateOf(0) }
@@ -121,7 +122,7 @@ fun SamusicHomeHeader() {
                 StreakChip(stats.streak) { heatmap = true }
                 GoalChip(stats.todayMinutes, goal) { heatmap = true }
                 DriveChip { DriveMode.open() }
-                StashChip { Stash.open.value = true }
+                if (!offline) StashChip { Stash.open.value = true }
             }
         }
         ConfettiBurst(burst, Modifier.matchParentSize())

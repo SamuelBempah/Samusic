@@ -77,8 +77,6 @@ fun StashHost() {
     val open by Stash.open.collectAsState()
     val offline by Stash.offline.collectAsState()
     val songs by Stash.songs.collectAsState()
-    val driving by DriveMode.active.collectAsState()
-    var dismissed by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         Stash.refresh()
@@ -88,56 +86,12 @@ fun StashHost() {
             if (now != was) {
                 was = now
                 Stash.offline.value = now
-                dismissed = false
                 Stash.refresh()
             }
             delay(2_500)
         }
     }
     LaunchedEffect(open) { if (open) Stash.refresh() }
-
-    val ready = songs.filter { it.complete }
-    AnimatedVisibility(
-        visible = offline && ready.isNotEmpty() && !dismissed && !open && !driving,
-        enter = fadeIn() + slideInVertically { -it },
-        exit = fadeOut() + slideOutVertically { -it },
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 10.dp),
-    ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            val scheme = MaterialTheme.colorScheme
-            val shape = RoundedCornerShape(26.dp)
-            Row(
-                Modifier
-                    .clip(shape)
-                    .background(Ink.copy(alpha = 0.94f))
-                    .border(1.dp, scheme.primary.copy(alpha = 0.55f), shape)
-                    .clickable { Stash.open.value = true }
-                    .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("🎧", fontSize = 16.sp)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        "You're offline",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "Open your Stash · ${ready.size} ready",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = androidx.compose.ui.graphics.Color(0xFFF3EDE2),
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier.size(30.dp).clip(RoundedCornerShape(15.dp)).clickable { dismissed = true },
-                    contentAlignment = Alignment.Center,
-                ) { Text("✕", fontSize = 13.sp, color = scheme.onSurfaceVariant) }
-            }
-        }
-    }
 
     if (open) StashDialog(songs = songs, offline = offline) { Stash.open.value = false }
 }
@@ -166,7 +120,7 @@ private fun StashDialog(songs: List<AudioCache.CachedSong>, offline: Boolean, on
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "Samusic Stash",
+                            "Offline Stash",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = androidx.compose.ui.graphics.Color(0xFFF3EDE2),
@@ -268,5 +222,67 @@ private fun StashButton(label: String, filled: Boolean, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             color = if (filled) scheme.onPrimary else scheme.onSurface,
         )
+    }
+}
+
+/** The Offline Stash as a playlist card — what the home feed shows instead of an empty "no connection". */
+@Composable
+fun OfflineStashCard() {
+    val offline by Stash.offline.collectAsState()
+    val songs by Stash.songs.collectAsState()
+    val ready = songs.filter { it.complete }
+    if (!offline || ready.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 18.dp)
+            .clip(shape)
+            .background(scheme.surfaceVariant)
+            .border(1.dp, scheme.primary.copy(alpha = 0.45f), shape)
+            .clickable { Stash.open.value = true }
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Four covers, like any playlist's.
+        Column(Modifier.size(84.dp).clip(RoundedCornerShape(14.dp))) {
+            val covers = ready.take(4).map { it.song.thumbnailUrl }
+            for (r in 0..1) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    for (c in 0..1) {
+                        AsyncImage(
+                            model = covers.getOrNull(r * 2 + c),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.weight(1f).fillMaxSize().background(scheme.surface),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Offline Stash",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+            )
+            Text(
+                "Playlist · ${ready.size} songs",
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                "Plays with no internet",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+            )
+        }
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(scheme.primary),
+            contentAlignment = Alignment.Center,
+        ) { Text("▶", fontSize = 18.sp, color = scheme.onPrimary) }
     }
 }

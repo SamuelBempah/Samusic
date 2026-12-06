@@ -200,6 +200,9 @@ fun MadeWithLove(version: String, modifier: Modifier = Modifier) {
 private val CONFETTI = listOf(0xFFFF7A3D, 0xFFF3EDE2, 0xFF7BE0C3, 0xFFFF6B9A, 0xFFF0DDB0, 0xFF4FC3FF)
 
 /** Lets the app supply the Home header (greeting, streak, goal) to the shared Home screen. */
+/** The Offline Stash playlist card, shown where the home feed says there is no connection. */
+val LocalSamusicOfflineStash = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
 val LocalSamusicHomeHeader = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**

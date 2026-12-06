@@ -117,8 +117,9 @@
             android:resource="@xml/automotive_app_desc" />
 
         <!--
-          No android:screenOrientation here, deliberately: the app follows the
-          system's own auto-rotate setting on every device, phones included.
+          The app is locked to portrait. Only Samusic Drive turns the screen
+          sideways (it asks at runtime and gives portrait back when it closes);
+          no auto-rotate setting switches the rest of the app.
 
           [android:configChanges] is the other half of that: without it, a
           rotation the system now allows is still a full Activity restart,
@@ -138,6 +139,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.Samusic">
             <intent-filter>

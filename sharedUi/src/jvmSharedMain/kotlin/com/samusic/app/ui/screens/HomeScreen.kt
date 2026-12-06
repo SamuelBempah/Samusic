@@ -222,7 +222,11 @@ fun HomeScreen(
                     feedSkeleton()
                 }
                 is UiState.Error -> item {
-                    MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    val offlineStash = com.samusic.app.ui.samusic.LocalSamusicOfflineStash.current
+                    androidx.compose.foundation.layout.Column {
+                        offlineStash?.invoke()
+                        MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
+                    }
                 }
                 is UiState.Success -> {
                     if (recentlyPlayedLoading) {

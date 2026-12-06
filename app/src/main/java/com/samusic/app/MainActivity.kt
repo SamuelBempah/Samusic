@@ -478,8 +478,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
                 val homeHeader = remember<@Composable () -> Unit> { { com.samusic.app.ui.samusic.SamusicHomeHeader() } }
+                val offlineStash = remember<@Composable () -> Unit> { { com.samusic.app.ui.samusic.OfflineStashCard() } }
                 CompositionLocalProvider(
                     com.samusic.app.ui.samusic.LocalSamusicHomeHeader provides homeHeader,
+                    com.samusic.app.ui.samusic.LocalSamusicOfflineStash provides offlineStash,
                     LocalOverscrollFactory provides iosOverscrollFactory,
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
                     LocalAppBackdrop provides appBackdrop,
