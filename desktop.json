@@ -1,0 +1,12 @@
+{
+  "version": "1.7.0",
+  "notes": "Samusic for PC 1.7.0\n- Fixed: back button, seek bar, volume and next/previous did nothing (a Java 17 incompatibility and a stale-click bug)\n- Offline Stash: songs are saved as you listen and play with no connection; shows as a playlist and on Home when offline\n- Playlists: add to playlist, create, delete, save, subscribe; your playlists in the sidebar\n- Equalizer (10 bands, presets) and playback speed\n- Song menu: start radio, copy link; keyboard: arrows seek and change volume\n- Lyrics and the player bar now redraw only when something changes\n",
+  "jar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.7.0-win.jar",
+    "sha256": "536f2d813c424cd4a0a302619a7af812e96da04d5653327e963156de2008e848"
+  },
+  "linuxJar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.7.0-linux.jar",
+    "sha256": "0c53ae11d1d2dc4250edf9aa0cb730e9a43b70f9f64fddfa319e22625088994e"
+  }
+}

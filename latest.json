@@ -1,0 +1,21 @@
+{
+  "version": "2.6.5",
+  "notes": "## What's new in 2.6.5\n- The Offline Stash has its own cover: an ember gradient with rippling rings and headphones, drawn in the app so it shows with no connection too\n",
+  "apks": {
+    "arm64-v8a": {
+      "file": "Samusic-2.6.5-arm64-v8a.apk",
+      "sha256": "d4c52c86599ff1467869f1413b2936013fd785e66c3489fc23dd8adc3a6e7d4d",
+      "size": 42463282
+    },
+    "armeabi-v7a": {
+      "file": "Samusic-2.6.5-armeabi-v7a.apk",
+      "sha256": "15effc33b197b6e66a06bf56a0fdc93628c252d60445999ce948bf71819b4e7c",
+      "size": 35746564
+    },
+    "x86_64": {
+      "file": "Samusic-2.6.5-x86_64.apk",
+      "sha256": "87b0432b796e676e68607ff8e510629c87f5548a1162829a2be7f6ade3803f84",
+      "size": 44927779
+    }
+  }
+}
