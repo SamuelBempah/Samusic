@@ -294,14 +294,15 @@ fun DriveHost() {
     // screen sideways while it is open (either way up, as the mount has it) and
     // hands the choice back to the phone when it closes.
     DisposableEffect(active) {
+        // `active` is a state delegate: read inside onDispose it is the NEW
+        // value (false), not the one this effect started with, so the old
+        // check never ran and the app stayed sideways. Taken once, here.
+        val wasActive = active
         val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull()
-        if (active) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        if (wasActive) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
-            // Back to upright, by name. The app is locked to portrait; reading
-            // the activity's current request back and restoring that gave
-            // "unspecified" (which follows the sensor), leaving it sideways.
-            if (active) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            if (wasActive) activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
     }
 

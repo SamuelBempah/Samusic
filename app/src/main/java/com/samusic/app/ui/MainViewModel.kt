@@ -2827,6 +2827,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?: BrowseType.PLAYLIST
             browseId.startsWith(LocalGroups.PREFIX) -> LocalGroups.typeOf(browseId) ?: fallback
             browseId.startsWith(OfflinePlaylists.PREFIX) -> BrowseType.PLAYLIST
+            browseId == com.samusic.app.ui.samusic.STASH_BROWSE_ID -> BrowseType.PLAYLIST
             browseId.startsWith("UC") -> BrowseType.ARTIST
             browseId.startsWith("MPREb") || browseId.startsWith("VLOLAK") || browseId.startsWith("OLAK") -> BrowseType.ALBUM
             browseId.startsWith("VL") || browseId.startsWith("PL") -> BrowseType.PLAYLIST
@@ -3196,6 +3197,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         com.samusic.app.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
             return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
         }
+        if (browseId == com.samusic.app.ui.samusic.STASH_BROWSE_ID) return stashState()
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
         LocalGroups.folderOf(browseId)?.let { folderId ->
             // Read off a fresh listing of the folder it came from: a grouping
@@ -3255,6 +3257,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * The Cached songs folder: the YouTube and JioSaavn tracks the song cache
      * is holding, most recently played first. See [AudioCache.cachedSongs].
      */
+    /**
+     * The Offline Stash, a playlist like any other: the songs the cache holds.
+     * With no connection only the ones saved whole are listed, so every row plays.
+     */
+    private suspend fun stashState(): UiState<List<Song>> {
+        val all = AudioCache.cachedSongs()
+        val shown = if (AudioCache.isOffline()) all.filter { it.complete } else all
+        val songs = shown.map { it.song }
+        return if (songs.isEmpty()) UiState.Error("Nothing saved yet. Songs you play are kept here automatically.") else UiState.Success(songs)
+    }
+
     private suspend fun cachedSongsState(): UiState<List<Song>> {
         val songs = AudioCache.cachedSongs().map { it.song }
         return if (songs.isEmpty()) UiState.Error(text(R.string.cached_songs_empty)) else UiState.Success(songs)

@@ -1701,10 +1701,17 @@ private fun SamusicApp(
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
     }
-    // The Offline Stash plays through the same door as every other list.
+    // The Offline Stash opens as a playlist page, like any other.
     androidx.compose.runtime.SideEffect {
-        com.samusic.app.ui.samusic.Stash.play = { songs, index ->
-            playFrom(songs, index, QueueSource("Offline Stash", PlaybackSourceType.BROWSE, "samusic:stash"))
+        com.samusic.app.ui.samusic.Stash.openPage = {
+            val cover = com.samusic.app.ui.samusic.Stash.songs.value.firstOrNull { it.complete }?.song?.thumbnailUrl
+            viewModel.openDetail(
+                com.samusic.app.ui.samusic.STASH_BROWSE_ID,
+                "Offline Stash",
+                "Auto playlist",
+                cover,
+                BrowseType.PLAYLIST,
+            )
         }
     }
     // Kept for entry points whose rows already carry their origin (notably a

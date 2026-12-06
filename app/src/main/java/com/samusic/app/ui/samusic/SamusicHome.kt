@@ -122,7 +122,7 @@ fun SamusicHomeHeader() {
                 StreakChip(stats.streak) { heatmap = true }
                 GoalChip(stats.todayMinutes, goal) { heatmap = true }
                 DriveChip { DriveMode.open() }
-                if (!offline) StashChip { Stash.open.value = true }
+                if (!offline) StashChip { Stash.openPage?.invoke() }
             }
         }
         ConfettiBurst(burst, Modifier.matchParentSize())
