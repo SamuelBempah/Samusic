@@ -110,6 +110,7 @@ fun HomePage() {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize().smoothWheel(state), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 36.dp, end = 36.dp, top = 8.dp, bottom = 150.dp)) {
+            item(key = "stash") { OfflineStashCard() }
             item(key = "hero") { Hero(recent) }
             recent.firstOrNull()?.let { r -> item(key = "featured") { Featured(r) } }
             val list = shelves

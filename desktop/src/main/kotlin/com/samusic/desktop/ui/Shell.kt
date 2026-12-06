@@ -97,6 +97,8 @@ fun App() {
                             is Route.Home -> HomePage()
                             is Route.Explore -> ExplorePage()
                             is Route.Settings -> SettingsPage()
+                            is Route.Stash -> StashPage()
+                            is Route.Equalizer -> EqualizerPage()
                             is Route.Mood -> MoodPage(r)
                             is Route.Search -> SearchPage(r.query)
                             is Route.Library -> LibraryPage(r.tab)
@@ -115,6 +117,8 @@ fun App() {
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
         NightTint()
         ProfileChooser()
+        PlaylistPicker()
+        NoticeToast(Modifier.align(Alignment.BottomCenter).padding(bottom = 120.dp))
         BreakReminder(Modifier.align(Alignment.BottomCenter).padding(bottom = 130.dp))
     }
 }
@@ -139,8 +143,16 @@ private fun Sidebar() {
         NavItem(Icons.Rounded.LibraryMusic, "Library", cur is Route.Library) { Nav.go(Route.Library(0)) }
         Spacer(Modifier.height(18.dp))
         Text("YOURS", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp))
+        NavItem(Icons.Rounded.Headphones, "Offline Stash", cur is Route.Stash) { Nav.go(Route.Stash) }
+        NavItem(Icons.Rounded.Equalizer, "Equalizer", cur is Route.Equalizer) { Nav.go(Route.Equalizer) }
         NavItem(Icons.Rounded.Favorite, "Liked · ${liked.size}", false) { Nav.go(Route.Library(0)) }
         NavItem(Icons.Rounded.History, "Recently played", false) { Nav.go(Route.Library(1)) }
+        val mine by com.samusic.desktop.data.Playlists.mine.collectAsState()
+        if (mine.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("PLAYLISTS", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp))
+            mine.take(5).forEach { p -> NavItem(Icons.Rounded.QueueMusic, p.title, false) { Nav.go(Route.Detail(p.browseId, p.title, p.subtitle, p.thumbnailUrl, com.samusic.app.data.model.BrowseType.PLAYLIST)) } }
+        }
         Spacer(Modifier.weight(1f))
         AccountTile()
         NavItem(Icons.Rounded.Settings, "Settings", cur is Route.Settings) { Nav.go(Route.Settings) }
@@ -179,8 +191,8 @@ private fun TopBar() {
 private fun Dock(modifier: Modifier) {
     val song by Player.current.collectAsState()
     val playing by Player.playing.collectAsState()
-    val pos by Player.positionMs.collectAsState()
-    val dur by Player.durationMs.collectAsState()
+    val posS = Player.positionMs.collectAsState()
+    val durS = Player.durationMs.collectAsState()
     val shuffle by Player.shuffle.collectAsState()
     val repeat by Player.repeat.collectAsState()
     val liked by Library.liked.songs.collectAsState()
@@ -190,7 +202,7 @@ private fun Dock(modifier: Modifier) {
     Row(
         modifier.fillMaxWidth(0.82f).height(84.dp).clip(RoundedCornerShape(26.dp))
             .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Brush.horizontalGradient(listOf(Ink.Line, Ink.Ember.copy(alpha = if (playing) 0.55f else 0.15f), Ink.Line)), RoundedCornerShape(26.dp))
-            .drawBehind { val f = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
+            .drawBehind { val f = if (durS.value > 0) (posS.value.toFloat() / durS.value).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -221,9 +233,9 @@ private fun Dock(modifier: Modifier) {
                 IconBtn(Icons.Rounded.Repeat, "Repeat", { Player.cycleRepeat() }, size = 36.dp, tint = if (repeat.name != "Off") Ink.Ember else Ink.Muted)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(fmtTime(pos), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
-                Seek(pos, dur, Modifier.weight(1f))
-                Text(if (loading) "…" else fmtTime(dur), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
+                Text(fmtTime(posS.value), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
+                Seek(Modifier.weight(1f))
+                Text(if (loading) "…" else fmtTime(durS.value), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
             }
         }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
@@ -239,11 +251,13 @@ private fun Dock(modifier: Modifier) {
 private fun sliderColors() = SliderDefaults.colors(thumbColor = Ink.Ember, activeTrackColor = Ink.Ember, inactiveTrackColor = Ink.Line)
 
 @Composable
-private fun Seek(pos: Long, dur: Long, modifier: Modifier) {
+private fun Seek(modifier: Modifier) {
+    val pos by Player.positionMs.collectAsState()
+    val dur by Player.durationMs.collectAsState()
     var drag by remember { mutableStateOf<Float?>(null) }
     val raw = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     val frac by androidx.compose.animation.core.animateFloatAsState(raw, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.LinearEasing), label = "seek")
-    Thin(drag ?: frac, { drag = it }, modifier.padding(horizontal = 6.dp), onDone = { drag?.let { Player.seek((it * dur).toLong()) }; drag = null })
+    Thin(drag ?: frac, { drag = it }, modifier.padding(horizontal = 6.dp), onCommit = { Player.seek((it * dur).toLong()); drag = null })
 }
 
 @Composable
@@ -333,17 +347,23 @@ private fun UpdateToast(modifier: Modifier) {
     }
 }
 
-/** A thin ember track that thickens under the pointer. */
+/** A thin ember track that thickens under the pointer. Taps and drags both report the new fraction; [onCommit] fires on release. */
 @Composable
-fun Thin(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+fun Thin(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier, onCommit: (Float) -> Unit = {}) {
     val (source, hovered) = hoverState()
     var width by remember { mutableStateOf(1) }
-    val h by androidx.compose.animation.core.animateDpAsState(if (hovered) 8.dp else 4.dp)
+    val change by androidx.compose.runtime.rememberUpdatedState(onChange)
+    val commit by androidx.compose.runtime.rememberUpdatedState(onCommit)
+    var last by remember { mutableStateOf(0f) }
+    val h by androidx.compose.animation.core.animateDpAsState(if (hovered) 8.dp else 4.dp, androidx.compose.animation.core.tween(140))
     Box(
-        modifier.height(22.dp).hoverable(source).onSizeChangedPx { width = it.coerceAtLeast(1) }
-            .pointerInput(Unit) { detectTapGestures { onChange((it.x / width).coerceIn(0f, 1f)); onDone() } }
+        modifier.height(26.dp).hoverable(source).onSizeChangedPx { width = it.coerceAtLeast(1) }
+            .pointerInput(Unit) { detectTapGestures { val f = (it.x / width).coerceIn(0f, 1f); last = f; change(f); commit(f) } }
             .pointerInput(Unit) {
-                detectDragGestures(onDragEnd = onDone, onDragCancel = onDone) { c, _ -> onChange((c.position.x / width).coerceIn(0f, 1f)) }
+                detectDragGestures(
+                    onDragStart = { o -> val f = (o.x / width).coerceIn(0f, 1f); last = f; change(f) },
+                    onDragEnd = { commit(last) }, onDragCancel = { commit(last) },
+                ) { c, _ -> val f = (c.position.x / width).coerceIn(0f, 1f); last = f; change(f) }
             },
         contentAlignment = Alignment.CenterStart,
     ) {

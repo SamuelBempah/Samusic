@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.samusic.desktop.data.Feed
 import com.samusic.desktop.data.Prefs
+import com.samusic.desktop.data.Settings
 import com.samusic.desktop.play.Player
 import com.samusic.desktop.ui.App
 import com.samusic.desktop.ui.Nav
@@ -36,12 +37,16 @@ private fun smoke(file: String) = kotlinx.coroutines.runBlocking {
 
 fun main(args: Array<String>) {
     args.indexOf("--smoke").takeIf { it >= 0 }?.let { return smoke(args[it + 1]) }
+    if (System.getProperty("os.name").contains("Windows") && System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
     Feed.demo = "--demo" in args
     if ("--stage" in args) Nav.stageOpen = true
     if ("--settings" in args) Nav.go(Route.Settings)
+    if ("--eq" in args) Nav.go(Route.Equalizer)
     if (!Feed.demo) Boot.init()
     if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
     com.samusic.desktop.data.Stats.start()
+    com.samusic.desktop.data.Stash.start()
+    com.samusic.desktop.data.Sound.apply()
     com.samusic.desktop.ui.Ink.Ember = androidx.compose.ui.graphics.Color(com.samusic.desktop.data.Accent.entries[com.samusic.desktop.data.Prefs.int("accent", 0).coerceIn(0, 3)].color)
     Updater.check()
     application {
@@ -64,6 +69,10 @@ fun main(args: Array<String>) {
                     e.isCtrlPressed && e.key == Key.K -> { Nav.go(Route.Search()); true }
                     e.isCtrlPressed && e.key == Key.DirectionRight -> { Player.next(); true }
                     e.isCtrlPressed && e.key == Key.DirectionLeft -> { Player.previous(); true }
+                    e.key == Key.DirectionRight && Nav.current !is Route.Search && !e.isCtrlPressed -> { Player.seek(Player.positionMs.value + 5000); true }
+                    e.key == Key.DirectionLeft && Nav.current !is Route.Search && !e.isCtrlPressed -> { Player.seek(Player.positionMs.value - 5000); true }
+                    e.key == Key.DirectionUp && Nav.current !is Route.Search -> { Player.setVolume((Settings.volume.value + 0.05f).coerceAtMost(1f)); true }
+                    e.key == Key.DirectionDown && Nav.current !is Route.Search -> { Player.setVolume((Settings.volume.value - 0.05f).coerceAtLeast(0f)); true }
                     e.key == Key.MediaPlayPause || (e.key == Key.Spacebar && Nav.current !is Route.Search) -> { Player.toggle(); true }
                     else -> false
                 }

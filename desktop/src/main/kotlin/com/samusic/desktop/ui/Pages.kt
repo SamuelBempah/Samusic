@@ -188,6 +188,15 @@ fun DetailPage(route: Route.Detail) {
                         val s = songs
                         Pill("Play", { if (!s.isNullOrEmpty()) Player.playQueue(s, 0) }, filled = true, icon = Icons.Rounded.PlayArrow)
                         Pill("Shuffle", { if (!s.isNullOrEmpty()) { Player.playQueue(s.shuffled(), 0) } }, icon = Icons.Rounded.Shuffle)
+                        val signed by com.samusic.desktop.auth.Account.signedIn.collectAsState()
+                        val mine by com.samusic.desktop.data.Playlists.mine.collectAsState()
+                        var on by remember(route) { mutableStateOf(false) }
+                        if (signed && route.type == BrowseType.ARTIST) Pill(if (on) "Subscribed" else "Subscribe", { on = !on; com.samusic.desktop.data.Playlists.subscribe(route.browseId, on) })
+                        if (signed && route.type == BrowseType.PLAYLIST && route.browseId.startsWith("VL")) {
+                            val own = mine.firstOrNull { it.browseId == route.browseId }
+                            if (own != null) Pill("Delete", { com.samusic.desktop.data.Playlists.delete(own); Nav.back() })
+                            else Pill(if (on) "Saved" else "Save", { on = !on; com.samusic.desktop.data.Playlists.save(route.browseId.removePrefix("VL"), on) })
+                        }
                     }
                 }
             }

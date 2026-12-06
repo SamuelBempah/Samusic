@@ -174,9 +174,12 @@ fun TrackBanner(modifier: Modifier) {
 fun SongMenu(song: Song, content: @Composable () -> Unit) {
     ContextMenuArea(items = {
         buildList {
+            add(ContextMenuItem("Start radio") { Player.play(song) })
             add(ContextMenuItem("Play next") { Player.playNext(song) })
             add(ContextMenuItem("Add to queue") { Player.enqueue(song) })
             add(ContextMenuItem(if (com.samusic.desktop.data.Library.liked.contains(song.videoId)) "Remove from liked" else "Like") { toggleLike(song) })
+            add(ContextMenuItem("Add to playlist…") { Nav.pickFor = song })
+            add(ContextMenuItem("Copy link") { runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection("https://music.youtube.com/watch?v=${song.videoId}"), null) } })
             song.artistId?.let { id -> add(ContextMenuItem("Go to artist") { Nav.go(Route.Detail(id, song.artist, "", null, BrowseType.ARTIST)) }) }
             song.albumId?.let { id -> add(ContextMenuItem("Go to album") { Nav.go(Route.Detail(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM)) }) }
         }

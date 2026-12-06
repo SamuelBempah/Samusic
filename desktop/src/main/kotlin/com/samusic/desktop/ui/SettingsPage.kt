@@ -65,6 +65,7 @@ fun SettingsPage() {
         item { Group("Look") {
             Switch2("Night tint", "A warm amber wash over the app, easier on the eyes after dark", Settings.nightTint, "nightTint")
         } }
+        item { Group("Offline Stash") { StashRows() } }
         item { Group("Account") { AccountRows() } }
         item { Group("Keyboard") {
             Info("Space", "Play / pause")
@@ -177,4 +178,14 @@ fun BreakReminder(modifier: Modifier) {
             Text("Two hours in — stretch, sip some water.", style = MaterialTheme.typography.titleSmall, color = Ink.Text)
         }
     }
+}
+
+
+@Composable
+private fun StashRows() {
+    val on by com.samusic.desktop.data.Stash.enabled.collectAsState()
+    val bytes by com.samusic.desktop.data.Stash.bytes.collectAsState()
+    val n by com.samusic.desktop.data.Stash.songs.collectAsState()
+    Row2("Save songs as you listen", "Keeps what you play on this PC so it works with no connection") { Switch(on, { com.samusic.desktop.data.Stash.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Ink.Ember, checkedThumbColor = Color(0xFF1A0B02), uncheckedTrackColor = Ink.Raised, uncheckedThumbColor = Ink.Muted, uncheckedBorderColor = Ink.Line)) }
+    Row2("${n.size} songs · ${"%.0f".format(bytes / 1048576.0)} MB", "Up to 2 GB; the oldest go first") { Pill("Clear", { com.samusic.desktop.data.Stash.clear() }) }
 }

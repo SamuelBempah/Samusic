@@ -212,6 +212,7 @@ fun SongRow(
 
 @Composable
 private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolean, onPlay: () -> Unit, onLike: () -> Unit, onPlayNext: () -> Unit, onQueue: () -> Unit, modifier: Modifier) {
+    val play by androidx.compose.runtime.rememberUpdatedState(onPlay)
     val (source, hovered) = hoverState()
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -229,7 +230,7 @@ private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolea
                 ).value,
             )
             .hoverable(source)
-            .pointerInput(song.videoId) { detectTapGestures(onDoubleTap = { onPlay() }, onTap = { onPlay() }) }
+            .pointerInput(song.videoId) { detectTapGestures(onDoubleTap = { play() }, onTap = { play() }) }
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

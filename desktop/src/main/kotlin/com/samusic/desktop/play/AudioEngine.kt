@@ -13,6 +13,8 @@ class AudioEngine(
 ) {
     private var player: MediaPlayer? = null
     private var volumeLevel = 0.8
+    private var speed = 1.0
+    private val gains = DoubleArray(10)
 
     private val _position = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _position.asStateFlow()
@@ -39,6 +41,7 @@ class AudioEngine(
             val media = Media(url)
             val p = MediaPlayer(media)
             p.volume = volumeLevel
+            applySound(p)
             p.setOnReady {
                 if (mine != generation) return@setOnReady
                 _duration.value = media.duration.toMillis().toLong().coerceAtLeast(0L)
@@ -67,6 +70,20 @@ class AudioEngine(
             player = p
         }
     }
+
+    private fun applySound(p: MediaPlayer) {
+        runCatching {
+            p.rate = speed
+            val eq = p.audioEqualizer
+            eq.isEnabled = gains.any { it != 0.0 }
+            eq.bands.forEachIndexed { i, b -> if (i < gains.size) b.gain = gains[i] }
+        }
+    }
+
+    fun setSpeed(r: Double) { speed = r.coerceIn(0.5, 2.0); Fx.run { player?.let(::applySound) } }
+
+    /** Ten-band equalizer, gains in dB (JavaFX takes -24..12). */
+    fun setBands(g: List<Double>) { g.forEachIndexed { i, v -> if (i < 10) gains[i] = v.coerceIn(-12.0, 12.0) }; Fx.run { player?.let(::applySound) } }
 
     fun play() = Fx.run { player?.play() }
     fun pause() = Fx.run { player?.pause() }

@@ -227,7 +227,7 @@ private fun StageSeek(color: Color) {
     val frac by animateFloatAsState(raw, tween(170, easing = LinearEasing), label = "seek")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(fmtTime(((drag ?: frac) * dur).toLong()), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.width(46.dp))
-        Thin(drag ?: frac, { drag = it }, Modifier.weight(1f), onDone = { drag?.let { Player.seek((it * dur).toLong()) }; drag = null })
+        Thin(drag ?: frac, { drag = it }, Modifier.weight(1f), onCommit = { Player.seek((it * dur).toLong()); drag = null })
         Text("-" + fmtTime((dur - pos).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = Ink.Muted, modifier = Modifier.width(52.dp), maxLines = 1)
     }
 }
@@ -269,12 +269,13 @@ private fun Modifier.androidxHover(src: MutableInteractionSource) = this.then(Mo
 
 @Composable
 private fun StageLyrics(lines: List<LyricLine>, modifier: Modifier, color: Color) {
-    val pos by Player.positionMs.collectAsState()
+    val posState = Player.positionMs.collectAsState()
     if (lines.isEmpty()) {
         Box(modifier, contentAlignment = Alignment.Center) { Text("No synced lyrics for this one", style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
         return
     }
-    val active = lines.indexOfLast { it.timeMs <= pos }.coerceAtLeast(0)
+    // Only the line number is read here, so the list recomposes when the line changes, not on every position tick.
+    val active by remember(lines) { androidx.compose.runtime.derivedStateOf { lines.indexOfLast { it.timeMs <= posState.value }.coerceAtLeast(0) } }
     val state = rememberLazyListState()
     // Scrolling by hand parks the auto-follow for a few seconds, and lifts the blur so the lines can be read.
     var lastUser by remember { mutableStateOf(0L) }

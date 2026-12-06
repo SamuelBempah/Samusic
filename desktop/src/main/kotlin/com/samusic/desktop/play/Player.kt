@@ -5,6 +5,7 @@ import com.samusic.app.data.YtMusicRepository
 import com.samusic.app.data.innertube.InnerTubeXResolver
 import com.samusic.app.data.model.Song
 import com.samusic.desktop.data.Library
+import com.samusic.desktop.data.Stash
 import com.samusic.desktop.data.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,9 @@ object Player {
         engine.setVolume(Settings.volume.value)
     }
 
+    fun setSpeed(r: Double) = engine.setSpeed(r)
+    fun setBands(g: List<Double>) = engine.setBands(g)
+
     fun setVolume(level: Float) {
         Settings.setVolume(level)
         engine.setVolume(level)
@@ -86,10 +90,19 @@ object Player {
         loadJob?.cancel()
         loadJob = scope.launch {
             try {
-                val stream = resolve(song.videoId)
-                _loading.value = false
-                engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"))
-                prefetchNext()
+                val saved = Stash.file(song.videoId)
+                if (Stash.has(song.videoId)) {
+                    // Saved on this PC: no network needed.
+                    _loading.value = false
+                    engine.load(saved.toURI().toString())
+                } else {
+                    if (Stash.offline.value) error("No connection — this song isn't in your Offline Stash")
+                    val stream = resolve(song.videoId)
+                    _loading.value = false
+                    engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"))
+                    Stash.save(song, stream.url, stream.headers)
+                    prefetchNext()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -49,6 +49,7 @@ object Account {
         scope.launch {
             YtMusicRepository.account().onSuccess { profile.value = it }
             YtMusicRepository.library().onSuccess { library.value = it }
+            com.samusic.desktop.data.Playlists.refresh()
         }
     }
 
@@ -99,6 +100,7 @@ object Account {
         library.value = null
         channels.value = emptyList()
         activeKey.value = null
+        com.samusic.desktop.data.Playlists.clear()
     }
 
     /** Mirrors a like to YouTube when signed in. */
