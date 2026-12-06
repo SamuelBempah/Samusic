@@ -182,3 +182,37 @@ fun SongMenu(song: Song, content: @Composable () -> Unit) {
         }
     }, content = content)
 }
+
+
+/** "Which profile should Samusic use?" — your own channel or any brand channel on the login. */
+@Composable
+fun ProfileChooser() {
+    val open by com.samusic.desktop.auth.Account.choosing.collectAsState()
+    if (!open) return
+    val list by com.samusic.desktop.auth.Account.channels.collectAsState()
+    val active by com.samusic.desktop.auth.Account.activeKey.collectAsState()
+    Dialog(onDismissRequest = { com.samusic.desktop.auth.Account.choosing.value = false }) {
+        Column(Modifier.width(480.dp).clip(RoundedCornerShape(24.dp)).background(Ink.Surface).border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(26.dp)) {
+            Text("Choose a profile", style = MaterialTheme.typography.headlineSmall, color = Ink.Text)
+            Text("Samusic will use this profile's library, likes and mixes on this PC.", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 18.dp))
+            list.forEach { c ->
+                val here = c.key == active || (active == null && c.activeOnWeb)
+                Lift(Modifier.fillMaxWidth().padding(bottom = 8.dp), { com.samusic.desktop.auth.Account.choose(c) }, amount = 1.015f) { hovered ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (here) Ink.Ember.copy(alpha = 0.16f) else if (hovered) Ink.Raised else Ink.Panel)
+                            .border(1.dp, if (here) Ink.Ember else Ink.Line, RoundedCornerShape(16.dp)).padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Cover(c.thumbnailUrl, Modifier.size(48.dp), radius = 50.dp, px = 200)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text(c.name, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1)
+                            Text(c.subtitle.ifBlank { if (c.pageId != null) "Brand channel" else "Personal" }, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1)
+                        }
+                        if (here) Text("In use", style = MaterialTheme.typography.labelMedium, color = Ink.Ember)
+                    }
+                }
+            }
+            Pill("Cancel", { com.samusic.desktop.auth.Account.choosing.value = false }, Modifier.align(Alignment.End))
+        }
+    }
+}

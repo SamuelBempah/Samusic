@@ -114,6 +114,7 @@ fun App() {
         TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
         UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
         NightTint()
+        ProfileChooser()
         BreakReminder(Modifier.align(Alignment.BottomCenter).padding(bottom = 130.dp))
     }
 }
@@ -358,6 +359,7 @@ private fun AccountTile() {
                     Text(profile?.name ?: "Signed in", style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("YouTube Music", style = MaterialTheme.typography.labelSmall, color = Ink.Mint)
                 }
+                IconBtn(Icons.Rounded.SwitchAccount, "Switch profile", { com.samusic.desktop.auth.Account.openChooser(force = true) }, size = 32.dp, tint = Ink.Muted)
                 IconBtn(Icons.Rounded.Logout, "Sign out", { com.samusic.desktop.auth.Account.signOut() }, size = 32.dp, tint = Ink.Muted)
             }
         } else {

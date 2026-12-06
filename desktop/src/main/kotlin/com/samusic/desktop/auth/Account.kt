@@ -3,6 +3,7 @@ package com.samusic.desktop.auth
 import com.samusic.app.data.YtMusicRepository
 import com.samusic.app.data.innertube.Innertube
 import com.samusic.app.data.model.Account as Profile
+import com.samusic.app.data.model.AccountChannel
 import com.samusic.app.data.model.LibraryPage
 import com.samusic.app.data.model.LikeStatus
 import com.samusic.app.data.model.Song
@@ -22,13 +23,24 @@ object Account {
     val signedIn = MutableStateFlow(false)
     val profile = MutableStateFlow<Profile?>(null)
     val library = MutableStateFlow<LibraryPage?>(null)
+    val channels = MutableStateFlow<List<AccountChannel>>(emptyList())
+    /** True while the "which profile" chooser is open. */
+    val choosing = MutableStateFlow(false)
+    val activeKey = MutableStateFlow<String?>(null)
     val busy = MutableStateFlow(false)
     val message = MutableStateFlow<String?>(null)
 
     /** Restores a saved session at launch. */
     fun restore() {
-        val c = runCatching { file.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val lines = runCatching { file.readLines() }.getOrNull().orEmpty()
+        val c = lines.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: return
         Innertube.cookie = c
+        val page = lines.getOrNull(1)?.takeIf { it.isNotBlank() }
+        val sync = lines.getOrNull(2)?.takeIf { it.isNotBlank() }
+        if (page != null || sync != null) {
+            Innertube.adoptSessionScope(page, sync, "0", null, null, true)
+            activeKey.value = page ?: sync
+        }
         signedIn.value = true
         refresh()
     }
@@ -52,9 +64,31 @@ object Account {
                 Innertube.cookie = cookie
                 signedIn.value = true
                 message.value = null
+                activeKey.value = null
                 refresh()
+                openChooser()
             }.onFailure { message.value = it.message ?: "Sign-in didn't finish" }
         }
+    }
+
+    /** Loads the profiles this login can act as and, when there is a choice, asks which. */
+    fun openChooser(force: Boolean = false) {
+        scope.launch {
+            val list = YtMusicRepository.accountChannels().getOrNull().orEmpty()
+            channels.value = list
+            if (list.size > 1 || (force && list.isNotEmpty())) choosing.value = true
+        }
+    }
+
+    fun choose(c: AccountChannel) {
+        val cookie = Innertube.cookie ?: return
+        Innertube.adoptSessionScope(c.pageId, c.dataSyncId, "0", null, null, true)
+        activeKey.value = c.key
+        runCatching { file.writeText(listOf(cookie, c.pageId.orEmpty(), c.dataSyncId.orEmpty()).joinToString("\n")) }
+        choosing.value = false
+        profile.value = null
+        library.value = null
+        refresh()
     }
 
     fun signOut() {
@@ -63,6 +97,8 @@ object Account {
         signedIn.value = false
         profile.value = null
         library.value = null
+        channels.value = emptyList()
+        activeKey.value = null
     }
 
     /** Mirrors a like to YouTube when signed in. */

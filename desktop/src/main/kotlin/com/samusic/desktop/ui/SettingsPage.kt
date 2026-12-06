@@ -137,7 +137,10 @@ private fun AccountRows() {
     val profile by Account.profile.collectAsState()
     val busy by Account.busy.collectAsState()
     val msg by Account.message.collectAsState()
-    if (signedIn) Row2(profile?.name ?: "Signed in", profile?.email ?: "YouTube Music") { Pill("Sign out", { Account.signOut() }) }
+    if (signedIn) {
+        Row2(profile?.name ?: "Signed in", profile?.email ?: "YouTube Music") { Pill("Sign out", { Account.signOut() }) }
+        Row2("Profile on this PC", "Use your own channel or a brand channel from this login") { Pill("Switch profile", { Account.openChooser(force = true) }) }
+    }
     else Row2("Sign in to YouTube Music", msg ?: "Opens your browser; your password never touches Samusic") { Pill(if (busy) "Waiting…" else "Sign in", { Account.signIn() }, filled = true) }
 }
 
