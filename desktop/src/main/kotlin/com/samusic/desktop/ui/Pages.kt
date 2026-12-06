@@ -87,7 +87,7 @@ fun SearchPage(initial: String) {
         results = null; error = null
         Feed.search(submitted, filter).fold({ results = it }, { error = it.message ?: "Search failed"; results = emptyList() })
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Ink.Surface).padding(horizontal = 20.dp, vertical = 14.dp),
@@ -176,7 +176,7 @@ fun DetailPage(route: Route.Detail) {
             Feed.songsOf(route.browseId).fold({ songs = it }, { err = it.message; songs = emptyList() })
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), verticalAlignment = Alignment.Bottom) {
                 Cover(route.cover, Modifier.size(220.dp), radius = if (route.type == BrowseType.ARTIST) 200.dp else 18.dp)
@@ -213,7 +213,7 @@ fun LibraryPage(tab: Int) {
     var hist by remember { mutableStateOf<List<Song>>(emptyList()) }
     LaunchedEffect(t, signedIn) { if (t == 4 && signedIn) YtHistory.load()?.let { hist = it } }
     val list = when (t) { 0 -> liked; 1 -> recent; 2 -> lib?.likedSongs.orEmpty(); 4 -> hist; else -> emptyList() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Text("Your library", style = MaterialTheme.typography.displaySmall, color = Ink.Text)
             Row(Modifier.padding(vertical = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -243,7 +243,7 @@ fun toggleLike(s: Song) {
 fun ExplorePage() {
     var sections by remember { mutableStateOf<List<com.samusic.app.data.model.MoodGenreSection>?>(null) }
     LaunchedEffect(Unit) { Feed.moods().fold({ sections = it }, { sections = emptyList() }) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item { Text("Explore", style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.padding(bottom = 6.dp)) }
         item { Text("Moods and genres, picked by YouTube Music", style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.padding(bottom = 26.dp)) }
         val list = sections
@@ -271,7 +271,7 @@ fun ExplorePage() {
 fun MoodPage(r: Route.Mood) {
     var shelves by remember(r) { mutableStateOf<List<HomeShelf>?>(null) }
     LaunchedEffect(r) { Feed.moodShelves(r.browseId, r.params).fold({ shelves = it }, { shelves = emptyList() }) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = pad) {
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item { Text(r.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, modifier = Modifier.padding(bottom = 26.dp)) }
         val l = shelves
         if (l == null) item { Loading() } else if (l.isEmpty()) item { Problem("Nothing here") { Nav.back() } } else items(l) { Shelf(it) }

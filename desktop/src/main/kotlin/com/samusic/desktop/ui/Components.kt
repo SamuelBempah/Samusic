@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloat
@@ -90,7 +91,8 @@ fun Lift(
     content: @Composable BoxScope.(hovered: Boolean) -> Unit,
 ) {
     val (source, hovered) = hoverState()
-    val s by animateFloatAsState(if (hovered) amount else 1f, tween(160), label = "lift")
+    val pressed by source.collectIsPressedAsState()
+    val s by animateFloatAsState(if (pressed) 0.96f else if (hovered) amount else 1f, androidx.compose.animation.core.spring(0.62f, 520f), label = "lift")
     Box(
         modifier
             .scale(s)

@@ -9,7 +9,7 @@ fun main(args: Array<String>) {
     repeat(40) {
         if (runCatching { new.copyTo(old, overwrite = true) }.isSuccess) {
             val java = File(System.getProperty("java.home"), "bin/" + if (System.getProperty("os.name").contains("Windows")) "javaw.exe" else "java").path
-            ProcessBuilder(java, "-jar", old.path).start()
+            ProcessBuilder(java, "-XX:+UseZGC", "-jar", old.path).start()
             return
         }
         Thread.sleep(500)

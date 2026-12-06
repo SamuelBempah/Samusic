@@ -144,7 +144,7 @@ private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label
     val (source, hovered) = hoverState()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(when { selected -> Ink.Ember.copy(alpha = 0.16f); hovered -> Ink.Text.copy(alpha = 0.06f); else -> Color.Transparent })
+            .background(androidx.compose.animation.animateColorAsState(when { selected -> Ink.Ember.copy(alpha = 0.16f); hovered -> Ink.Text.copy(alpha = 0.06f); else -> Color.Transparent }, androidx.compose.animation.core.tween(220), label = "nav").value)
             .androidxHover(source)
             .clickable(interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
@@ -253,82 +253,6 @@ private fun QueuePanel() {
                     }
                     if (!here) IconBtn(Icons.Rounded.Close, "Remove", { Player.removeAt(i) }, size = 30.dp, tint = Ink.Muted)
                 }
-            }
-        }
-    }
-}
-
-/** Full-window "Stage": the canvas or video fills the room, dissolving into the lyrics. */
-@Composable
-private fun Stage() {
-    val song by Player.current.collectAsState()
-    val frame by Backdrop.frame.collectAsState()
-    val kind by Backdrop.kind.collectAsState()
-    val pos by Player.positionMs.collectAsState()
-    val dur by Player.durationMs.collectAsState()
-    val playing by Player.playing.collectAsState()
-    DisposableEffect(Unit) { Backdrop.setWanted(true); onDispose { Backdrop.setWanted(false) } }
-    var lines by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
-    LaunchedEffect(song?.videoId) {
-        lines = emptyList()
-        val s = song ?: return@LaunchedEffect
-        lines = runCatching { LyricsRepository.lyrics(s.videoId, s.title, s.artist, dur.coerceAtLeast(0L), s.albumName)?.lines }.getOrNull().orEmpty()
-    }
-    val s = song
-    Box(Modifier.fillMaxSize().background(Ink.Bg).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {}) {
-        val f = frame
-        if (f != null) {
-            Image(
-                f, null, Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent { drawContent(); drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black, 1f to Color.Black), blendMode = BlendMode.DstIn) },
-                contentScale = ContentScale.Crop, alignment = Alignment.CenterStart,
-            )
-        } else if (s != null) {
-            Cover(s.thumbnailUrl, Modifier.fillMaxSize().graphicsLayer { alpha = 0.35f }, radius = 0.dp)
-        }
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Ink.Bg.copy(alpha = 0.55f), 1f to Ink.Bg.copy(alpha = 0.92f))))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Ink.Bg)))
-
-        Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                if (kind == Backdrop.Kind.None) {
-                    val br by androidx.compose.animation.core.rememberInfiniteTransition(label = "br").animateFloat(1f, 1.035f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600), androidx.compose.animation.core.RepeatMode.Reverse), label = "br")
-                    Cover(s?.thumbnailUrl, Modifier.size(260.dp).graphicsLayer { scaleX = br; scaleY = br }, radius = 22.dp)
-                }
-                Spacer(Modifier.height(22.dp))
-                Text(s?.title ?: "", style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2)
-                Text(s?.artist ?: "", style = MaterialTheme.typography.titleLarge, color = Ink.Cream)
-                Spacer(Modifier.height(10.dp))
-                Text(when (kind) { Backdrop.Kind.Canvas -> "Canvas"; Backdrop.Kind.Video -> "Video"; else -> "" }, style = MaterialTheme.typography.labelMedium, color = Ink.Ember)
-                Spacer(Modifier.height(90.dp))
-            }
-            Lyrics(lines, pos, Modifier.weight(1f).fillMaxHeight().padding(bottom = 100.dp))
-        }
-        IconBtn(Icons.Rounded.KeyboardArrowDown, "Close", { Nav.stageOpen = false }, Modifier.align(Alignment.TopStart).padding(18.dp), size = 46.dp, background = Ink.Surface.copy(alpha = 0.7f))
-    }
-}
-
-@Composable
-private fun Lyrics(lines: List<LyricLine>, pos: Long, modifier: Modifier) {
-    if (lines.isEmpty()) {
-        Box(modifier, contentAlignment = Alignment.Center) { Text("No synced lyrics", style = MaterialTheme.typography.titleMedium, color = Ink.Muted) }
-        return
-    }
-    val active = lines.indexOfLast { it.timeMs <= pos }.coerceAtLeast(0)
-    val state = rememberLazyListState()
-    LaunchedEffect(active) { state.animateScrollToItem((active - 3).coerceAtLeast(0)) }
-    LazyColumn(state = state, modifier = modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(lines) { i, l ->
-            if (l.isGap) Spacer(Modifier.height(20.dp)) else {
-                val col by androidx.compose.animation.animateColorAsState(
-                    when { i == active -> Ink.Text; i < active -> Ink.Muted.copy(alpha = 0.45f); else -> Ink.Muted.copy(alpha = 0.7f) },
-                    androidx.compose.animation.core.tween(350), label = "lyric",
-                )
-                val sc by androidx.compose.animation.core.animateFloatAsState(if (i == active) 1.06f else 1f, androidx.compose.animation.core.spring(stiffness = 220f), label = "lsc")
-                Text(
-                    l.text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = col,
-                    modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }.clickable { Player.seek(l.timeMs) },
-                )
             }
         }
     }
