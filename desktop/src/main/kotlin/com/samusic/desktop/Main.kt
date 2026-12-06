@@ -23,7 +23,17 @@ import com.samusic.desktop.ui.Route
 import com.samusic.desktop.ui.SamusicTheme
 import com.samusic.desktop.update.Updater
 
+private fun smoke(file: String) = kotlinx.coroutines.runBlocking {
+    val v = com.samusic.desktop.play.VideoFrames(width = 1080, height = 1080)
+    v.load(com.samusic.desktop.play.StreamProxy.serve("http://127.0.0.1:8765/$file", emptyMap(), "mp4"), 0L, true) { println("SMOKE failed: $it") }
+    kotlinx.coroutines.delay(5000)
+    val f = v.frame.value
+    println("SMOKE $file frame=${f?.width}x${f?.height} aspect=${v.aspect.value}")
+    System.exit(0)
+}
+
 fun main(args: Array<String>) {
+    args.indexOf("--smoke").takeIf { it >= 0 }?.let { return smoke(args[it + 1]) }
     Feed.demo = "--demo" in args
     if ("--stage" in args) Nav.stageOpen = true
     if ("--settings" in args) Nav.go(Route.Settings)

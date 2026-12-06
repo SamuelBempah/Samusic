@@ -39,8 +39,8 @@ object Backdrop {
     enum class Kind { None, Canvas, Video }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val canvas = VideoFrames(width = 720, height = 720, fps = 24)
-    private val video = VideoFrames(width = 960, height = 540, fps = 24)
+    private val canvas = VideoFrames(width = 1080, height = 1080, fps = 24)
+    private val video = VideoFrames(width = 1280, height = 720, fps = 24)
 
     private val wanted = MutableStateFlow(false)
     private val _status = MutableStateFlow("")

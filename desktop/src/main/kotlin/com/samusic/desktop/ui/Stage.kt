@@ -145,16 +145,12 @@ fun Stage() {
         // 1. the picture: canvas / video, or an aurora when there is none
         val f = frame
         if (f != null) {
-            Image(
-                f, null,
-                Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent { drawContent(); drawRect(Brush.horizontalGradient(0f to Color.Black, 0.5f to Color.Black, 0.95f to Color.Transparent), blendMode = BlendMode.DstIn) },
-                contentScale = ContentScale.Crop, alignment = Alignment.Center,
-            )
+            // Full-bleed: the picture fills the whole window, whatever its shape.
+            Image(f, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center)
         }
         Aurora(ambient, strong = f == null, playing = playing)
         // 2. legibility
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg.copy(alpha = 0.55f), 0.45f to Color.Transparent, 0.62f to Ink.Bg.copy(alpha = 0.6f), 1f to Ink.Bg.copy(alpha = 0.9f))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Ink.Bg.copy(alpha = 0.50f), 0.40f to Ink.Bg.copy(alpha = 0.10f), 0.58f to Ink.Bg.copy(alpha = 0.30f), 1f to Ink.Bg.copy(alpha = 0.55f))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Ink.Bg.copy(alpha = 0.85f))))
 
         Row(Modifier.fillMaxSize().padding(start = 64.dp, end = 56.dp, top = 56.dp, bottom = 44.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
