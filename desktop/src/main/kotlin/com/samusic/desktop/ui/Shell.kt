@@ -115,7 +115,7 @@ fun App() {
         Dock(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 18.dp))
         AnimatedVisibility(Nav.stageOpen, enter = fadeIn(androidx.compose.animation.core.tween(260)), exit = fadeOut(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 8 }) { Stage() }
         TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
-        UpdateToast(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 24.dp))
+        UpdateToast(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 150.dp))
         NightTint()
         ProfileChooser()
         PlaylistPicker()
@@ -339,13 +339,23 @@ private fun UpdateToast(modifier: Modifier) {
     val st by Updater.state.collectAsState()
     val avail = st as? Updater.State.Available
     val busy = st as? Updater.State.Working
-    AnimatedVisibility(avail != null || busy != null, modifier, enter = fadeIn(), exit = fadeOut()) {
-        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(Ink.Raised).border(1.dp, Ink.Ember.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Column {
-                Text(if (avail != null) "Samusic ${avail.version} is ready" else "Updating…", style = MaterialTheme.typography.titleSmall, color = Ink.Text)
-                Text(avail?.notes?.lineSequence()?.firstOrNull().orEmpty().ifBlank { busy?.what ?: "" }, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1)
+    val failed = st as? Updater.State.Failed
+    AnimatedVisibility(avail != null || busy != null || failed != null, modifier, enter = fadeIn() + androidx.compose.animation.slideInHorizontally { -it / 2 }, exit = fadeOut() + androidx.compose.animation.slideOutHorizontally { -it / 2 }) {
+        Column(Modifier.width(208.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Raised).border(1.dp, Ink.Ember.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(when { avail != null -> "Samusic ${avail.version} is ready"; failed != null -> "Update failed"; else -> busy?.what ?: "Updating…" }, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val line = avail?.notes?.lineSequence()?.firstOrNull().orEmpty().ifBlank { "A new version is available" }
+            if (avail != null) Text(line, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (failed != null) Text(failed.why, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (busy != null) {
+                val p = busy.progress
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(Ink.Line)) {
+                    if (p != null) Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(Ink.Ember))
+                    else androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxSize(), color = Ink.Ember, trackColor = Color.Transparent)
+                }
+                if (p != null) Text("${(p * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Ink.Muted)
             }
-            if (avail != null) { Pill("Later", { Updater.dismiss() }); Pill("Update", { Updater.install(avail) }, filled = true) }
+            if (avail != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill("Later", { Updater.dismiss() }); Pill("Update", { Updater.install(avail) }, filled = true) }
+            if (failed != null) Pill("Dismiss", { Updater.dismiss() })
         }
     }
 }

@@ -32,7 +32,7 @@ object Updater {
         data object Checking : State
         data object UpToDate : State
         data class Available(val version: String, val notes: String, val manifest: Manifest) : State
-        data class Working(val what: String) : State
+        data class Working(val what: String, val progress: Float? = null) : State
         data class Failed(val why: String) : State
     }
 
@@ -94,7 +94,19 @@ object Updater {
                 val out = File(dir, asset.url.substringAfterLast('/').substringBefore('?'))
                 Http.client.newCall(Request.Builder().url(asset.url).build()).execute().use { r ->
                     check(r.isSuccessful) { "HTTP ${r.code}" }
-                    out.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }
+                    val total = r.body!!.contentLength()
+                    var done = 0L
+                    var shown = -1
+                    out.outputStream().use { o ->
+                        val buf = ByteArray(64 * 1024)
+                        val src = r.body!!.byteStream()
+                        while (true) {
+                            val n = src.read(buf); if (n < 0) break
+                            o.write(buf, 0, n); done += n
+                            val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                            if (pct != shown) { shown = pct; state.value = State.Working("Downloading ${a.version}…", if (total > 0) done.toFloat() / total else null) }
+                        }
+                    }
                 }
                 if (asset.sha256.isNotBlank()) {
                     val sum = MessageDigest.getInstance("SHA-256").digest(out.readBytes()).joinToString("") { "%02x".format(it) }
