@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val desktopVersion = "1.8.2"
+val desktopVersion = "1.8.3"
 val javafx = "21.0.5"
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17); freeCompilerArgs.add("-Xjdk-release=17") } }
@@ -15,6 +15,7 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 
 dependencies {
     implementation(project(":shared"))
+    implementation("net.java.dev.jna:jna-platform:5.14.0")
     // Native renderer per target (-PtargetOs=win|linux|mac|all) so each download stays under GitHub's 100 MB file limit.
     val target = (findProperty("targetOs") as String?) ?: "all"
     if (target == "win" || target == "all") runtimeOnly(compose.desktop.windows_x64)

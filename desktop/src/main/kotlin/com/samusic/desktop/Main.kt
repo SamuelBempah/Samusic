@@ -78,6 +78,7 @@ fun main(args: Array<String>) {
                 }
             },
         ) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { com.samusic.desktop.play.TaskbarControls.install(window) }
             SamusicTheme {
                 var splash by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
