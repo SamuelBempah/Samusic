@@ -713,6 +713,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             liked + overrides
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    init {
+        com.samusic.app.ui.samusic.Stash.likedIds = { likeStatuses.value.filterValues { it == LikeStatus.LIKE }.keys }
+    }
+
     fun likeStatusOf(videoId: String): LikeStatus =
         likeStatuses.value[videoId] ?: LikeStatus.INDIFFERENT
 
@@ -3262,10 +3266,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * With no connection only the ones saved whole are listed, so every row plays.
      */
     private suspend fun stashState(): UiState<List<Song>> {
-        val all = AudioCache.cachedSongs()
+        val all = com.samusic.app.ui.samusic.Stash.pick(AudioCache.cachedSongs())
         val shown = if (AudioCache.isOffline()) all.filter { it.complete } else all
         val songs = shown.map { it.song }
-        return if (songs.isEmpty()) UiState.Error("Nothing saved yet. Songs you play are kept here automatically.") else UiState.Success(songs)
+        return if (songs.isEmpty()) UiState.Error("Nothing saved yet. Songs you repeat or like are kept here, up to 50.") else UiState.Success(songs)
     }
 
     private suspend fun cachedSongsState(): UiState<List<Song>> {

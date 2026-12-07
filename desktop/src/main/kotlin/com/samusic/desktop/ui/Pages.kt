@@ -246,6 +246,7 @@ fun toggleLike(s: Song) {
     val was = Library.liked.contains(s.videoId)
     Library.liked.toggle(s)
     com.samusic.desktop.auth.Account.rate(s, !was)
+    if (!was) com.samusic.desktop.data.Stash.onLiked(s)
 }
 
 @Composable

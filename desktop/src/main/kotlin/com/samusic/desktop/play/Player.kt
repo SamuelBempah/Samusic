@@ -87,6 +87,7 @@ object Player {
         _message.value = null
         _loading.value = true
         Library.recent.push(song)
+        Stash.note(song)
         loadJob?.cancel()
         loadJob = scope.launch {
             try {
@@ -100,7 +101,7 @@ object Player {
                     val stream = resolve(song.videoId)
                     _loading.value = false
                     engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"))
-                    Stash.save(song, stream.url, stream.headers)
+                    Stash.offer(song, stream.url, stream.headers)
                     prefetchNext()
                 }
             } catch (e: CancellationException) {

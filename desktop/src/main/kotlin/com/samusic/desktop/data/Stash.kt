@@ -19,10 +19,12 @@ import java.net.Socket
 
 /**
  * The Offline Stash: songs saved on the PC as you listen, so they play with no connection even though
- * they were never downloaded on purpose. It is an ordinary playlist to the listener.
+ * they were never downloaded on purpose. It holds at most [MAX_SONGS] songs, and only ones you come back to:
+ * played [REPEATS]+ times or liked. A song that isn't repeated is replaced by one that is.
  */
 object Stash {
-    const val LIMIT_BYTES = 2L * 1024 * 1024 * 1024
+    const val MAX_SONGS = 50
+    const val REPEATS = 2
 
     @Serializable private data class Entry(val id: String, val t: String, val a: String, val al: String? = null, val d: String? = null, val at: Long = 0)
 
@@ -31,6 +33,10 @@ object Stash {
     private val index = File(dir, "index.json")
     private val json = Json { ignoreUnknownKeys = true }
     private val saving = HashSet<String>()
+    private val playsFile = File(dir, "plays.json")
+    private val plays: MutableMap<String, Int> = runCatching { json.decodeFromString<Map<String, Int>>(playsFile.readText()).toMutableMap() }.getOrDefault(mutableMapOf())
+    private class Open(val song: Song, val url: String, val headers: Map<String, String>)
+    @Volatile private var open: Open? = null
 
     val enabled = MutableStateFlow(Prefs.int("stash", 1) == 1)
     val offline = MutableStateFlow(false)
@@ -42,6 +48,7 @@ object Stash {
     fun has(id: String) = file(id).let { it.isFile && it.length() > 0 }
 
     fun start() {
+        synchronized(this) { prune() }
         reload()
         scope.launch {
             while (true) {
@@ -64,11 +71,49 @@ object Stash {
         bytes.value = dir.listFiles()?.sumOf { it.length() } ?: 0L
     }
 
-    fun clear() { dir.listFiles()?.forEach { it.delete() }; reload() }
+    fun clear() { dir.listFiles()?.filter { it.name != "plays.json" }?.forEach { it.delete() }; reload() }
+
+    private fun liked(id: String) = Library.liked.contains(id)
+    private fun worth(id: String) = liked(id) || (plays[id] ?: 0) >= REPEATS
+    private fun score(e: Entry) = (if (liked(e.id)) 1_000_000L else 0L) + (plays[e.id] ?: 0) * 1000L
+
+    /** Counts a play. Call once each time a song starts. */
+    fun note(song: Song) {
+        synchronized(this) {
+            plays[song.videoId] = (plays[song.videoId] ?: 0) + 1
+            if (plays.size > 2000) plays.entries.sortedBy { it.value }.take(500).forEach { plays.remove(it.key) }
+            runCatching { playsFile.writeText(json.encodeToString<Map<String, Int>>(plays)) }
+        }
+    }
+
+    /** The player has a stream for [song]: keep it if it has earned a place. */
+    fun offer(song: Song, url: String, headers: Map<String, String>) {
+        open = Open(song, url, headers)
+        if (worth(song.videoId)) save(song, url, headers)
+    }
+
+    /** Called when a song is liked; saves it now if it's the one playing. */
+    fun onLiked(song: Song) {
+        val o = open ?: return
+        if (o.song.videoId == song.videoId) save(o.song, o.url, o.headers)
+    }
+
+    /** Drops songs that aren't repeated or liked, then the weakest beyond [MAX_SONGS]. Returns true if anything went. */
+    private fun prune(room: Int = 0): Boolean {
+        val all = entries().filter { has(it.id) }
+        val keep = all.filter { worth(it.id) }.sortedWith(compareByDescending<Entry> { score(it) }.thenByDescending { it.at }).take(MAX_SONGS - room)
+        val ids = keep.map { it.id }.toSet()
+        dir.listFiles()?.forEach { f ->
+            val id = f.name.substringBefore('.')
+            if (f.name != "plays.json" && f.name != "index.json" && !f.name.endsWith(".part") && id !in ids) f.delete()
+        }
+        runCatching { index.writeText(json.encodeToString(keep)) }
+        return keep.size < all.size
+    }
 
     /** Saves [song]'s audio in the background, once, from the same signed address the player is using. */
     fun save(song: Song, url: String, headers: Map<String, String>) {
-        if (!enabled.value || has(song.videoId)) return
+        if (!enabled.value || has(song.videoId) || !worth(song.videoId)) return
         synchronized(saving) { if (!saving.add(song.videoId)) return }
         scope.launch {
             val part = File(dir, "${song.videoId}.part")
@@ -87,6 +132,7 @@ object Stash {
                         }
                     }
                 }
+                synchronized(this@Stash) { prune(room = 1) }
                 part.renameTo(file(song.videoId))
                 song.thumbnailUrl?.let { u ->
                     runCatching {
@@ -95,7 +141,6 @@ object Stash {
                 }
                 val list = entries().filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, System.currentTimeMillis())
                 index.writeText(json.encodeToString(list))
-                trim()
                 reload()
             } catch (_: Exception) {
                 part.delete()
@@ -103,17 +148,5 @@ object Stash {
                 synchronized(saving) { saving.remove(song.videoId) }
             }
         }
-    }
-
-    private fun trim() {
-        var total = dir.listFiles()?.sumOf { it.length() } ?: 0L
-        if (total <= LIMIT_BYTES) return
-        val order = entries().sortedBy { it.at }
-        for (e in order) {
-            if (total <= LIMIT_BYTES * 0.9) break
-            total -= file(e.id).length() + cover(e.id).length()
-            file(e.id).delete(); cover(e.id).delete()
-        }
-        index.writeText(json.encodeToString(entries().filter { has(it.id) }))
     }
 }

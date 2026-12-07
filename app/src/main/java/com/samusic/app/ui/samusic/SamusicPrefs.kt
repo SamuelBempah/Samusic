@@ -192,6 +192,8 @@ object SamusicPrefs {
         com.samusic.app.playback.AudioCache.setKeptSongs(ids)
     }
 
+    fun playCount(mediaId: String): Int = plays[mediaId]?.count ?: 0
+
     fun isKept(mediaId: String): Boolean = offlineBackups.value && (plays[mediaId]?.count ?: 0) >= KEEP_AFTER
 
     class Ranked(val name: String, val detail: String, val count: Int, val kept: Boolean)
