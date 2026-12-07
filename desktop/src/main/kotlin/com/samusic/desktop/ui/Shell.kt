@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,6 +138,8 @@ private fun Sidebar() {
             }
             Text("Samusic", style = MaterialTheme.typography.headlineSmall, fontFamily = SerifFamily, color = Ink.Text, modifier = Modifier.padding(start = 12.dp))
         }
+        // The list scrolls on short windows; the account and Settings stay pinned underneath.
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         NavItem(Icons.Rounded.Home, "Home", cur is Route.Home) { Nav.go(Route.Home) }
         NavItem(Icons.Rounded.Search, "Search", cur is Route.Search) { Nav.go(Route.Search()) }
         NavItem(Icons.Rounded.Explore, "Explore", cur is Route.Explore || cur is Route.Mood) { Nav.go(Route.Explore) }
@@ -153,7 +156,7 @@ private fun Sidebar() {
             Text("PLAYLISTS", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp))
             mine.take(5).forEach { p -> NavItem(Icons.Rounded.QueueMusic, p.title, false) { Nav.go(Route.Detail(p.browseId, p.title, p.subtitle, p.thumbnailUrl, com.samusic.app.data.model.BrowseType.PLAYLIST)) } }
         }
-        Spacer(Modifier.weight(1f))
+        }
         AccountTile()
         NavItem(Icons.Rounded.Settings, "Settings", cur is Route.Settings) { Nav.go(Route.Settings) }
     }

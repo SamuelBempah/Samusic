@@ -73,9 +73,11 @@ object TaskbarControls {
         if (started || !System.getProperty("os.name").orEmpty().startsWith("Windows")) return
         started = true
         SwingUtilities.invokeLater {
-            runCatching { setup(window) }.onFailure { TrackLog.w("Taskbar", "no taskbar controls: ${it.message}") }
+            runCatching { setup(window) }.onFailure { TrackLog.w("Taskbar", "no taskbar controls: ${it.message}"); log("setup failed: $it") }
         }
     }
+
+    private fun log(m: String) { runCatching { java.io.File(com.samusic.desktop.AppDirs.cache, "taskbar.log").appendText("${java.time.LocalTime.now()} $m\n") } }
 
     private fun call(index: Int, vararg args: Any?): Int {
         val o = obj ?: return -1
@@ -108,6 +110,8 @@ object TaskbarControls {
         }
         oldProc = User32.INSTANCE.SetWindowLongPtr(hwnd, -4, com.sun.jna.CallbackReference.getFunctionPointer(proc as com.sun.jna.Callback))
         addButtons()
+        // The taskbar button may not exist yet (or Explorer restarts): keep trying for a while.
+        scope.launch { var n = 0; while (!added && n++ < 60) { kotlinx.coroutines.delay(1000); SwingUtilities.invokeLater { runCatching { addButtons() } } } }
         scope.launch { Player.playing.collect { on -> SwingUtilities.invokeLater { runCatching { refresh(on) } } } }
     }
 
@@ -118,7 +122,9 @@ object TaskbarControls {
         (b[1] as ThumbButton).set(TOGGLE, if (Player.playing.value) iconPause else iconPlay, if (Player.playing.value) "Pause" else "Play")
         (b[2] as ThumbButton).set(NEXT, iconNext, "Next")
         b.forEach { (it as ThumbButton).write() }
-        if (call(15, hwnd, 3, (b[0] as ThumbButton).pointer) == 0) added = true // ThumbBarAddButtons
+        val hr = call(15, hwnd, 3, (b[0] as ThumbButton).pointer) // ThumbBarAddButtons
+        if (hr == 0) added = true
+        log("add buttons hwnd=${hwnd} hr=0x${hr.toString(16)}")
     }
 
     private fun refresh(playing: Boolean) {
