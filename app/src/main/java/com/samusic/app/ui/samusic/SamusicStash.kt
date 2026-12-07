@@ -57,24 +57,19 @@ object Stash {
     /** At most this many songs; the rest make way for the ones listened to most. */
     const val MAX_SONGS = 50
 
-    /** Plays before a song earns a place (a like earns one outright). */
+    /** Plays before a song earns a place. */
     const val REPEATS = 2
-
-    /** Ids the listener has liked; set by the main screen. */
-    var likedIds: () -> Set<String> = { emptySet() }
 
     private fun count(id: String) = SamusicPrefs.playCount(id)
 
     /**
-     * The Stash proper out of everything the cache holds: songs that were liked or played
+     * The Stash proper out of everything the cache holds: songs played
      * [REPEATS]+ times, best first, [MAX_SONGS] at most. A song played once is only cache.
      */
     fun pick(all: List<AudioCache.CachedSong>): List<AudioCache.CachedSong> {
-        val liked = likedIds()
-        return all.filter { it.song.videoId in liked || count(it.song.videoId) >= REPEATS }
+        return all.filter { count(it.song.videoId) >= REPEATS }
             .sortedWith(
-                compareByDescending<AudioCache.CachedSong> { it.song.videoId in liked }
-                    .thenByDescending { count(it.song.videoId) }
+                compareByDescending<AudioCache.CachedSong> { count(it.song.videoId) }
                     .thenByDescending { it.lastUsedMs },
             )
             .take(MAX_SONGS)
@@ -86,7 +81,7 @@ object Stash {
     }
 
     /**
-     * Clears what no longer belongs: songs that were never repeated or liked, and anything past
+     * Clears what no longer belongs: songs that were never repeated, and anything past
      * [MAX_SONGS]. Run on start, so a stash that grew under the old rules is trimmed on update.
      * Anything touched in the last few minutes is left alone, since it may be playing or queued.
      */
@@ -106,9 +101,6 @@ object Stash {
 @Composable
 fun StashHost() {
     LaunchedEffect(Unit) {
-        // Wait for the library so liked songs are known before anything is cleared (or give up after a while).
-        var waited = 0
-        while (Stash.likedIds().isEmpty() && waited < 30) { delay(1_000); waited++ }
         runCatching { Stash.purge() }
         var was = false
         while (true) {

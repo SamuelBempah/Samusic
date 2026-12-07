@@ -20,7 +20,7 @@ import java.net.Socket
 /**
  * The Offline Stash: songs saved on the PC as you listen, so they play with no connection even though
  * they were never downloaded on purpose. It holds at most [MAX_SONGS] songs, and only ones you come back to:
- * played [REPEATS]+ times or liked. A song that isn't repeated is replaced by one that is.
+ * played [REPEATS]+ times. A song that isn't repeated is replaced by one that is.
  */
 object Stash {
     const val MAX_SONGS = 50
@@ -73,9 +73,8 @@ object Stash {
 
     fun clear() { dir.listFiles()?.filter { it.name != "plays.json" }?.forEach { it.delete() }; reload() }
 
-    private fun liked(id: String) = Library.liked.contains(id)
-    private fun worth(id: String) = liked(id) || (plays[id] ?: 0) >= REPEATS
-    private fun score(e: Entry) = (if (liked(e.id)) 1_000_000L else 0L) + (plays[e.id] ?: 0) * 1000L
+    private fun worth(id: String) = (plays[id] ?: 0) >= REPEATS
+    private fun score(e: Entry) = (plays[e.id] ?: 0) * 1000L
 
     /** Counts a play. Call once each time a song starts. */
     fun note(song: Song) {
@@ -92,13 +91,7 @@ object Stash {
         if (worth(song.videoId)) save(song, url, headers)
     }
 
-    /** Called when a song is liked; saves it now if it's the one playing. */
-    fun onLiked(song: Song) {
-        val o = open ?: return
-        if (o.song.videoId == song.videoId) save(o.song, o.url, o.headers)
-    }
-
-    /** Drops songs that aren't repeated or liked, then the weakest beyond [MAX_SONGS]. Returns true if anything went. */
+    /** Drops songs that aren't repeated, then the weakest beyond [MAX_SONGS]. Returns true if anything went. */
     private fun prune(room: Int = 0): Boolean {
         val all = entries().filter { has(it.id) }
         val keep = all.filter { worth(it.id) }.sortedWith(compareByDescending<Entry> { score(it) }.thenByDescending { it.at }).take(MAX_SONGS - room)

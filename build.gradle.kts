@@ -41,8 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["samusicVersionCode"] = 61
-extra["samusicVersionName"] = "2.6.7"
+extra["samusicVersionCode"] = 62
+extra["samusicVersionName"] = "2.6.8"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",
