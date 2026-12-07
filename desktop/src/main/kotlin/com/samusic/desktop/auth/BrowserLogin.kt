@@ -45,6 +45,44 @@ object BrowserLogin {
         return (win + nix).firstOrNull { !it.startsWith("null") && File(it).exists() }
     }
 
+    /** A "Use this profile" button laid over music.youtube.com once signed in; tapping it sets a flag we poll for. */
+    private val BUTTON_JS = """
+        (function(){
+          if (window.__samusicInstalled) return; window.__samusicInstalled = true;
+          function mk(){
+            if (location.hostname !== 'music.youtube.com') { var o=document.getElementById('samusic-use'); if(o) o.remove(); return; }
+            if (document.getElementById('samusic-use') || !document.body) return;
+            var b=document.createElement('button'); b.id='samusic-use'; b.textContent='Use this profile in Samusic';
+            b.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483647;padding:14px 26px;border:0;border-radius:999px;background:#FF7A2F;color:#1A0B02;font:700 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.55)';
+            b.onclick=function(){ window.__samusicUse=true; b.textContent='Signing in…'; };
+            document.body.appendChild(b);
+          }
+          setInterval(mk, 700);
+        })();
+    """.trimIndent()
+
+    private suspend fun pageSocket(port: Int): Conn? {
+        repeat(20) {
+            val url = runCatching {
+                Http.client.newCall(Request.Builder().url("http://127.0.0.1:$port/json/list").build()).execute().use { r ->
+                    json.parseToJsonElement(r.body!!.string()).jsonArray.map { it.jsonObject }
+                        .firstOrNull { it["type"]?.jsonPrimitive?.contentOrNull == "page" }?.get("webSocketDebuggerUrl")?.jsonPrimitive?.contentOrNull
+                }
+            }.getOrNull()
+            if (url != null) return open(url)
+            delay(500)
+        }
+        return null
+    }
+
+    private fun call(c: Conn, method: String, params: String = "{}"): JsonObject? {
+        val id = c.ids.getAndIncrement()
+        val f = CompletableFuture<JsonObject>()
+        c.pending[id] = f
+        c.socket.send("{\"id\":$id,\"method\":\"$method\",\"params\":$params}")
+        return runCatching { f.get(5, TimeUnit.SECONDS) }.getOrNull()
+    }
+
     suspend fun run(status: (String) -> Unit): String {
         val exe = browser() ?: error("Install Microsoft Edge or Google Chrome to sign in")
         val port = ServerSocket(0).use { it.localPort }
@@ -56,10 +94,21 @@ object BrowserLogin {
         try {
             status("Sign in with Google in the window that opened")
             val ws = connect(port)
+            val page = pageSocket(port)
+            if (page != null) {
+                call(page, "Page.enable")
+                call(page, "Page.addScriptToEvaluateOnNewDocument", "{\"source\":${JsonPrimitive(BUTTON_JS)}}")
+                call(page, "Runtime.evaluate", "{\"expression\":${JsonPrimitive(BUTTON_JS)}}")
+            }
             val deadline = System.currentTimeMillis() + 10 * 60_000
             while (System.currentTimeMillis() < deadline) {
                 if (!proc.isAlive) error("The sign-in window was closed")
-                val cookie = readCookies(ws)
+                val pressed = page?.let {
+                    call(it, "Runtime.evaluate", "{\"expression\":\"window.__samusicUse===true\",\"returnByValue\":true}")
+                        ?.get("result")?.jsonObject?.get("result")?.jsonObject?.get("value")?.jsonPrimitive?.contentOrNull == "true"
+                } ?: false
+                val cookie = readCookies(ws, relaxed = pressed)
+                if (pressed && cookie == null) status("Couldn't find your sign-in yet — finish signing in, then press the button again")
                 if (cookie != null) {
                     runCatching { ws.socket.send("{\"id\":9000,\"method\":\"Browser.close\"}") }
                     status("Signed in")
@@ -89,7 +138,10 @@ object BrowserLogin {
             if (wsUrl != null) return@repeat
             delay(500)
         }
-        val url = wsUrl ?: error("Couldn't talk to the browser")
+        return open(wsUrl ?: error("Couldn't talk to the browser"))
+    }
+
+    private fun open(url: String): Conn {
         val pending = ConcurrentHashMap<Int, CompletableFuture<JsonObject>>()
         val socket = Http.client.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -103,7 +155,7 @@ object BrowserLogin {
 
 
     /** The youtube.com cookie header once a signed-in session exists, else null. */
-    private suspend fun readCookies(c: Conn): String? {
+    private suspend fun readCookies(c: Conn, relaxed: Boolean = false): String? {
         val id = c.ids.getAndIncrement()
         val f = CompletableFuture<JsonObject>()
         c.pending[id] = f
@@ -115,7 +167,10 @@ object BrowserLogin {
             d.endsWith("youtube.com")
         }
         val names = yt.map { it["name"]!!.jsonPrimitive.content }
-        if (names.none { it == "SAPISID" || it == "__Secure-3PAPISID" } || names.none { it == "SID" || it == "__Secure-3PSID" }) return null
+        val hasApi = names.any { it == "SAPISID" || it == "__Secure-3PAPISID" || it == "__Secure-1PAPISID" }
+        val hasSid = names.any { it == "SID" || it == "__Secure-3PSID" || it == "__Secure-1PSID" }
+        // Pressing the button accepts whatever sign-in cookie exists; otherwise wait for the full pair.
+        if (!hasApi || (!relaxed && !hasSid)) return null
         return yt.joinToString("; ") { "${it["name"]!!.jsonPrimitive.content}=${it["value"]!!.jsonPrimitive.content}" }
     }
 }

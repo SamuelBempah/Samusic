@@ -52,6 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.onSizeChanged
@@ -111,6 +114,7 @@ fun App() {
             }
             AnimatedVisibility(Nav.queueOpen, enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut()) { QueuePanel() }
         }
+        DockHudPill(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 114.dp))
         Dock(Modifier.align(Alignment.BottomCenter).padding(start = 232.dp, end = if (Nav.queueOpen) 340.dp else 0.dp, bottom = 18.dp))
         AnimatedVisibility(Nav.stageOpen, enter = fadeIn(androidx.compose.animation.core.tween(260)), exit = fadeOut(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 8 }) { Stage() }
         TrackBanner(Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
@@ -187,6 +191,7 @@ private fun TopBar() {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun Dock(modifier: Modifier) {
     val song by Player.current.collectAsState()
@@ -199,9 +204,31 @@ private fun Dock(modifier: Modifier) {
     val loading by Player.loading.collectAsState()
     val vol by Settings.volume.collectAsState()
     val s = song
+    var hover by remember { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth(0.82f).height(84.dp).clip(RoundedCornerShape(26.dp))
-            .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Brush.horizontalGradient(listOf(Ink.Line, Ink.Ember.copy(alpha = if (playing) 0.55f else 0.15f), Ink.Line)), RoundedCornerShape(26.dp))
+            .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Brush.horizontalGradient(listOf(if (hover) Ink.Ember.copy(alpha = 0.5f) else Ink.Line, Ink.Ember.copy(alpha = if (playing || hover) 0.7f else 0.15f), if (hover) Ink.Ember.copy(alpha = 0.5f) else Ink.Line)), RoundedCornerShape(26.dp))
+            // Hover gestures: wheel = volume, Shift+wheel = seek 5 s, middle click = play/pause.
+            .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Enter) { hover = true }
+            .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Exit) { hover = false }
+            .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll) { e ->
+                val dy = e.changes.firstOrNull()?.scrollDelta?.let { if (it.y != 0f) it.y else it.x } ?: 0f
+                if (dy != 0f) {
+                    if (e.keyboardModifiers.isShiftPressed) {
+                        val d = if (dy < 0) 5_000L else -5_000L
+                        Player.seek(Player.positionMs.value + d)
+                        DockHud.text = if (d > 0) "+5s" else "−5s"
+                    } else {
+                        val v = (Settings.volume.value + if (dy < 0) 0.05f else -0.05f).coerceIn(0f, 1f)
+                        Player.setVolume(v)
+                        DockHud.text = "Volume ${(v * 100).toInt()}%"
+                    }
+                    e.changes.forEach { it.consume() }
+                }
+            }
+            .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { e ->
+                if (e.buttons.isTertiaryPressed) { Player.toggle(); DockHud.text = if (playing) "Paused" else "Playing" }
+            }
             .drawBehind { val f = if (durS.value > 0) (posS.value.toFloat() / durS.value).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -409,5 +436,20 @@ private fun SleepButton() {
     Box {
         IconBtn(Icons.Rounded.Bedtime, if (mins == 0) "Sleep timer" else "Sleep in $mins min", { mins = when (mins) { 0 -> 15; 15 -> 30; 30 -> 60; else -> 0 } }, size = 38.dp, tint = if (mins > 0) Ink.Mint else Ink.Muted)
         if (mins > 0) Text("$mins", style = MaterialTheme.typography.labelSmall, color = Ink.Mint, modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+
+/** The small readout that floats over the dock when a hover gesture changes something. */
+object DockHud { var text by mutableStateOf<String?>(null) }
+
+@Composable
+private fun DockHudPill(modifier: Modifier) {
+    val t = DockHud.text
+    LaunchedEffect(t) { if (t != null) { kotlinx.coroutines.delay(1100); if (DockHud.text == t) DockHud.text = null } }
+    androidx.compose.animation.AnimatedVisibility(t != null, modifier, enter = fadeIn(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(160), 0.9f), exit = fadeOut(androidx.compose.animation.core.tween(260))) {
+        var last by remember { mutableStateOf("") }
+        if (t != null) last = t
+        Text(last, color = Ink.Text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clip(RoundedCornerShape(50)).background(Ink.Surface.copy(alpha = 0.96f)).border(1.dp, Ink.Ember.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp))
     }
 }
