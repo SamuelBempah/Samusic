@@ -1728,22 +1728,13 @@ fun NowPlayingScreen(
         if (spotifyCanvasPresentation && mixing) spotifyCanvasControlsOpen = true
     }
 
-    // The video backdrop's own version of the same idea: left alone for a few
-    // seconds the controls slide away, the video opens up to nearly the whole
-    // screen and only the title row stays; a tap on bare video brings them back.
+    // The video backdrop's own version of the same idea: a tap on bare video slides
+    // the controls away and opens the video up to nearly the whole screen, leaving
+    // only the title row; another tap brings them back. It never happens by itself.
     val videoImmersiveAvailable = backdropVideoId != null && backdropRendered && !lyricsOpen && !queueOpen
     var videoImmersive by remember(backdropVideoId) { mutableStateOf(false) }
     LaunchedEffect(videoImmersiveAvailable) { if (!videoImmersiveAvailable) videoImmersive = false }
-    LaunchedEffect(
-        videoImmersiveAvailable, videoImmersive, spotifyCanvasAutoHide, isPlaying,
-        scrub.scrubbing, volume.dragging, mixing,
-    ) {
-        if (!videoImmersiveAvailable || videoImmersive || !spotifyCanvasAutoHide ||
-            !isPlaying || scrub.scrubbing || volume.dragging || mixing
-        ) return@LaunchedEffect
-        delay(SPOTIFY_CANVAS_CONTROLS_IDLE_MS)
-        videoImmersive = true
-    }
+    // No idle timer: the video only opens up or closes again when it is tapped.
     val immersion by animateFloatAsState(
         targetValue = if (videoImmersive) 1f else 0f,
         animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
