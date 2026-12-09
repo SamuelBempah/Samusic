@@ -364,6 +364,8 @@ fun DetailScreen(
      * [LocalFolder].
      */
     folder: LocalFolder? = null,
+    /** Saves every track on this album or playlist page to Downloads; null hides the button. */
+    onDownloadPage: ((List<Song>) -> Unit)? = null,
     /**
      * Set while this playlist's songs are being rearranged: drawn in place of
      * the track list, over the same page colour, and handed the page's
@@ -605,7 +607,8 @@ fun DetailScreen(
                         // A folder's credit says where its tracks live, not who made them.
                         onArtistClick = onArtistClick.takeIf { folder == null },
                         onToggleLibrary = onToggleLibrary,
-                        onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } },
+                        onDownloadAll = folder?.onDownload?.let { download -> { download(songs) } }
+                            ?: onDownloadPage?.let { download -> { download(songs) } },
                     )
                 }
             }
@@ -1188,6 +1191,15 @@ private fun ReleaseHeader(
                         onClick = {},
                         size = RELEASE_SIDE_BUTTON,
                         enabled = false,
+                    )
+                }
+                // Save the whole album or playlist to Downloads.
+                onDownloadAll?.let {
+                    CircleIconButton(
+                        icon = Icons.Rounded.Download,
+                        contentDescription = stringResource(R.string.download_all),
+                        onClick = it,
+                        size = RELEASE_SIDE_BUTTON,
                     )
                 }
             }

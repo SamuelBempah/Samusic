@@ -91,13 +91,14 @@ object Player {
         loadJob?.cancel()
         loadJob = scope.launch {
             try {
-                val saved = Stash.file(song.videoId)
-                if (Stash.has(song.videoId)) {
+                val downloaded = com.samusic.desktop.data.Downloads.file(song.videoId)
+                val saved = downloaded ?: Stash.file(song.videoId)
+                if (downloaded != null || Stash.has(song.videoId)) {
                     // Saved on this PC: no network needed.
                     _loading.value = false
                     engine.load(saved.toURI().toString())
                 } else {
-                    if (Stash.offline.value) error("No connection — this song isn't in your Offline Stash")
+                    if (Stash.offline.value) error("No connection — this song isn't downloaded or in your Offline Stash")
                     val stream = resolve(song.videoId)
                     _loading.value = false
                     engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"))
@@ -115,6 +116,8 @@ object Player {
     }
 
     private val streams = LinkedHashMap<String, Pair<InnerTubeXResolver.Extracted, Long>>()
+
+    suspend fun streamFor(videoId: String) = resolve(videoId)
 
     private suspend fun resolve(videoId: String): InnerTubeXResolver.Extracted {
         synchronized(streams) {

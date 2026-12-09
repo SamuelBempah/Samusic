@@ -179,6 +179,10 @@ fun SongMenu(song: Song, content: @Composable () -> Unit) {
             add(ContextMenuItem("Add to queue") { Player.enqueue(song) })
             add(ContextMenuItem(if (com.samusic.desktop.data.Library.liked.contains(song.videoId)) "Remove from liked" else "Like") { toggleLike(song) })
             add(ContextMenuItem("Add to playlist…") { Nav.pickFor = song })
+            add(
+                if (com.samusic.desktop.data.Downloads.has(song.videoId)) ContextMenuItem("Remove download") { com.samusic.desktop.data.Downloads.delete(song.videoId) }
+                else ContextMenuItem("Download") { com.samusic.desktop.data.Downloads.download(song); com.samusic.desktop.data.Playlists.say("Downloading “${song.title}”") },
+            )
             add(ContextMenuItem("Copy link") { runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection("https://music.youtube.com/watch?v=${song.videoId}"), null) } })
             song.artistId?.let { id -> add(ContextMenuItem("Go to artist") { Nav.go(Route.Detail(id, song.artist, "", null, BrowseType.ARTIST)) }) }
             song.albumId?.let { id -> add(ContextMenuItem("Go to album") { Nav.go(Route.Detail(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM)) }) }

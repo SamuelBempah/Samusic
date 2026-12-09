@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -188,6 +189,16 @@ fun DetailPage(route: Route.Detail) {
                         val s = songs
                         Pill("Play", { if (!s.isNullOrEmpty()) Player.playQueue(s, 0) }, filled = true, icon = Icons.Rounded.PlayArrow)
                         Pill("Shuffle", { if (!s.isNullOrEmpty()) { Player.playQueue(s.shuffled(), 0) } }, icon = Icons.Rounded.Shuffle)
+                        if (route.type != BrowseType.ARTIST) {
+                            val busy by com.samusic.desktop.data.Downloads.active.collectAsState()
+                            val done by com.samusic.desktop.data.Downloads.songs.collectAsState()
+                            val ids = s.orEmpty().map { it.videoId }
+                            val left = ids.count { id -> id in busy }
+                            val all = ids.isNotEmpty() && ids.all { id -> done.any { it.videoId == id } }
+                            Pill(when { left > 0 -> "Downloading… $left left"; all -> "Downloaded"; else -> "Download" }, {
+                                if (!s.isNullOrEmpty() && left == 0 && !all) com.samusic.desktop.data.Downloads.downloadAll(s, route.title, route.title)
+                            }, icon = Icons.Rounded.Download)
+                        }
                         val signed by com.samusic.desktop.auth.Account.signedIn.collectAsState()
                         val mine by com.samusic.desktop.data.Playlists.mine.collectAsState()
                         var on by remember(route) { mutableStateOf(false) }

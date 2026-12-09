@@ -12,6 +12,7 @@ sealed interface Route {
     data object Explore : Route
     data object Settings : Route
     data object Stash : Route
+    data object Downloads : Route
     data object Equalizer : Route
     data class Mood(val title: String, val browseId: String, val params: String?) : Route
     data class Library(val tab: Int = 0) : Route

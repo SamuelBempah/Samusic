@@ -99,6 +99,7 @@ fun App() {
                             is Route.Explore -> ExplorePage()
                             is Route.Settings -> SettingsPage()
                             is Route.Stash -> StashPage()
+                            is Route.Downloads -> DownloadsPage()
                             is Route.Equalizer -> EqualizerPage()
                             is Route.Mood -> MoodPage(r)
                             is Route.Search -> SearchPage(r.query)
@@ -147,6 +148,7 @@ private fun Sidebar() {
         Spacer(Modifier.height(18.dp))
         Text("YOURS", style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.padding(start = 12.dp, bottom = 6.dp), letterSpacing = androidx.compose.ui.unit.TextUnit(2f, androidx.compose.ui.unit.TextUnitType.Sp))
         NavItem(Icons.Rounded.Headphones, "Offline Stash", cur is Route.Stash) { Nav.go(Route.Stash) }
+        NavItem(Icons.Rounded.Download, "Downloads", cur is Route.Downloads) { Nav.go(Route.Downloads) }
         NavItem(Icons.Rounded.Equalizer, "Equalizer", cur is Route.Equalizer) { Nav.go(Route.Equalizer) }
         NavItem(Icons.Rounded.Favorite, "Liked · ${liked.size}", false) { Nav.go(Route.Library(0)) }
         NavItem(Icons.Rounded.History, "Recently played", false) { Nav.go(Route.Library(1)) }

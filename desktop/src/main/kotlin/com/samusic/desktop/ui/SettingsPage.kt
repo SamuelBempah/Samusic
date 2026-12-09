@@ -187,5 +187,6 @@ private fun StashRows() {
     val bytes by com.samusic.desktop.data.Stash.bytes.collectAsState()
     val n by com.samusic.desktop.data.Stash.songs.collectAsState()
     Row2("Save songs as you listen", "Keeps songs you repeat on this PC so they work with no connection") { Switch(on, { com.samusic.desktop.data.Stash.setEnabled(it) }, colors = SwitchDefaults.colors(checkedTrackColor = Ink.Ember, checkedThumbColor = Color(0xFF1A0B02), uncheckedTrackColor = Ink.Raised, uncheckedThumbColor = Ink.Muted, uncheckedBorderColor = Ink.Line)) }
+    Row2("Downloads", "Saved as .m4a files in ${com.samusic.desktop.data.Downloads.root.path}") { Pill("Open folder", { runCatching { java.awt.Desktop.getDesktop().open(com.samusic.desktop.data.Downloads.root) } }) }
     Row2("${n.size} songs · ${"%.0f".format(bytes / 1048576.0)} MB", "Up to 50 songs; ones you don't come back to make room for ones you do") { Pill("Clear", { com.samusic.desktop.data.Stash.clear() }) }
 }

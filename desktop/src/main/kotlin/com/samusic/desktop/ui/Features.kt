@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -100,6 +101,43 @@ fun StashPage() {
             }
         }
         if (songs.isEmpty()) item { Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Text("Songs you play are kept here for offline listening.", style = MaterialTheme.typography.titleMedium, color = Ink.Muted) } }
+        else item {
+            Column(Modifier.fillMaxWidth()) {
+                songs.forEachIndexed { i, s ->
+                    Appear(i.coerceAtMost(10)) {
+                        SongRow(s, i, cur?.videoId == s.videoId, liked.any { it.videoId == s.videoId }, { Player.playQueue(songs, i) }, { toggleLike(s) }, { Player.playNext(s) }, { Player.enqueue(s) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DownloadsPage() {
+    val songs by com.samusic.desktop.data.Downloads.songs.collectAsState()
+    val busy by com.samusic.desktop.data.Downloads.active.collectAsState()
+    val liked by com.samusic.desktop.data.Library.liked.songs.collectAsState()
+    val cur by Player.current.collectAsState()
+    SmoothColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 36.dp, end = 36.dp, top = 12.dp, bottom = 150.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.size(220.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Ink.Ember, Ink.EmberDeep))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Download, null, tint = Color(0xFF1A0B02), modifier = Modifier.size(90.dp))
+                }
+                Column(Modifier.padding(start = 28.dp)) {
+                    Text("PLAYLIST", style = MaterialTheme.typography.labelLarge, color = Ink.Ember)
+                    Text("Downloads", style = MaterialTheme.typography.displaySmall, color = Ink.Text)
+                    Text("${songs.size} songs" + if (busy.isNotEmpty()) " · ${busy.size} downloading" else "", style = MaterialTheme.typography.titleMedium, color = Ink.Muted)
+                    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Pill("Play", { if (songs.isNotEmpty()) Player.playQueue(songs, 0) }, filled = true, icon = Icons.Rounded.PlayArrow)
+                        Pill("Shuffle", { if (songs.isNotEmpty()) Player.playQueue(songs.shuffled(), 0) }, icon = Icons.Rounded.Shuffle)
+                        Pill("Open folder", { runCatching { java.awt.Desktop.getDesktop().open(com.samusic.desktop.data.Downloads.root) } })
+                    }
+                }
+            }
+        }
+        if (songs.isEmpty()) item { Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Text("Right-click a song, or open a playlist or album, and choose Download.", style = MaterialTheme.typography.titleMedium, color = Ink.Muted) } }
         else item {
             Column(Modifier.fillMaxWidth()) {
                 songs.forEachIndexed { i, s ->

@@ -19,7 +19,7 @@ object Playlists {
     fun refresh() = scope.launch { YtMusicRepository.userPlaylists().onSuccess { mine.value = it } }
     fun clear() { mine.value = emptyList() }
 
-    private fun say(s: String) { notice.value = s; scope.launch { kotlinx.coroutines.delay(2600); if (notice.value == s) notice.value = null } }
+    fun say(s: String) { notice.value = s; scope.launch { kotlinx.coroutines.delay(2600); if (notice.value == s) notice.value = null } }
 
     fun create(title: String, song: Song? = null) = scope.launch {
         YtMusicRepository.createPlaylist(title.trim(), PlaylistPrivacy.PRIVATE, listOfNotNull(song?.videoId))

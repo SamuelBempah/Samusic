@@ -3599,6 +3599,22 @@ private fun SamusicApp(
                                 },
                                 songSort = songSort,
                                 folder = folder,
+                                onDownloadPage = if (
+                                    folder == null &&
+                                    (page.type == BrowseType.PLAYLIST || page.type == BrowseType.ALBUM) &&
+                                    !page.browseId.startsWith("samusic:")
+                                ) { songs ->
+                                    startDownload(
+                                        songs,
+                                        DownloadTarget(
+                                            id = page.browseId,
+                                            title = page.title,
+                                            subtitle = page.subtitle,
+                                            thumbnailUrl = page.thumbnailUrl,
+                                            playlist = page.type == BrowseType.PLAYLIST,
+                                        ),
+                                    )
+                                } else null,
                                 contentPadding = listPadding,
                                 reorder = if (reordering != null) {
                                     { palette ->

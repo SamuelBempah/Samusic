@@ -46,6 +46,7 @@ fun main(args: Array<String>) {
     if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
     com.samusic.desktop.data.Stats.start()
     com.samusic.desktop.data.Stash.start()
+    com.samusic.desktop.data.Downloads.start()
     com.samusic.desktop.data.Sound.apply()
     com.samusic.desktop.ui.Ink.Ember = androidx.compose.ui.graphics.Color(com.samusic.desktop.data.Accent.entries[com.samusic.desktop.data.Prefs.int("accent", 0).coerceIn(0, 3)].color)
     Updater.check()
