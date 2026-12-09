@@ -1,0 +1,12 @@
+{
+  "version": "1.9.0",
+  "notes": "Downloads on PC: right-click any song and choose Download, or press Download on a playlist or album page to save the whole thing. Songs are saved as .m4a files in your Music/Samusic folder, listed under Downloads in the side menu, and play with no connection.\n",
+  "jar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.9.0-win.jar",
+    "sha256": "e36bd96e30742f5545ba535af70cd993b5922f03a455d4184c2a7d969ff71cdf"
+  },
+  "linuxJar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.9.0-linux.jar",
+    "sha256": "f298052a02a0afc6b91b3c36eebe12c0c4c6dcc9954de341abb93e1b5b7225cf"
+  }
+}

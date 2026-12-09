@@ -1,0 +1,21 @@
+{
+  "version": "2.6.9",
+  "notes": "Albums and playlists now have a Download button on their page, so you can save a whole one in a single tap (songs already had it in their menu).\n",
+  "apks": {
+    "arm64-v8a": {
+      "file": "Samusic-2.6.9-arm64-v8a.apk",
+      "sha256": "7fd62f7e99ff28895a99a60f8f4bb2ed37062b424ad8254b7ae540bd2370b8b0",
+      "size": 42479646
+    },
+    "armeabi-v7a": {
+      "file": "Samusic-2.6.9-armeabi-v7a.apk",
+      "sha256": "e7cda82dbfb1cd5ae254ab56255db1550afdbfb90ae9fd274c68873967eb909e",
+      "size": 35762928
+    },
+    "x86_64": {
+      "file": "Samusic-2.6.9-x86_64.apk",
+      "sha256": "0c2280b724c4b1f54cbefdc08f1f3848bebf773179569eb789d1e7d25893d3fa",
+      "size": 44944143
+    }
+  }
+}
