@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.samusic.desktop.data.Feed
@@ -60,6 +61,13 @@ fun main(args: Array<String>) {
                     Prefs.setStr("win.w", size.width.value.toInt().toString()); Prefs.setStr("win.h", size.height.value.toInt().toString())
                 }
             }
+        }
+        // While Samusic is minimised, a small player floats in the corner (until it is hidden or the window returns).
+        val songNow by Player.current.collectAsState()
+        var miniHidden by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(windowState.isMinimized) { if (!windowState.isMinimized) miniHidden = false }
+        if (windowState.isMinimized && songNow != null && !miniHidden) {
+            com.samusic.desktop.ui.MiniPlayerWindow(onRestore = { windowState.isMinimized = false }, onClose = { miniHidden = true })
         }
         Window(
             onCloseRequest = ::exitApplication, title = "Samusic", icon = androidx.compose.ui.res.painterResource("icon.png"),

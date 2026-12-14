@@ -9227,7 +9227,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.play()
                 return
             }
-            super.play()
+            playWithFade { super.play() }
         }
 
         override fun pause() {
@@ -9237,7 +9237,70 @@ class PlaybackService : MediaLibraryService() {
                 cast.pause()
                 return
             }
-            super.pause()
+            pauseWithFade()
+        }
+
+        // ---- Fading the transport ------------------------------------------------
+        //
+        // Pausing eases the sound out before it stops and playing eases it back in, so neither
+        // starts or stops with a click. Done on the player's own volume, which takes effect at
+        // once (an audio effect would only be heard a buffer later). Left alone while a
+        // crossfade owns the volumes.
+        private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        private var fadeTask: Runnable? = null
+
+        private fun stopFade() {
+            fadeTask?.let(fadeHandler::removeCallbacks)
+            fadeTask = null
+        }
+
+        private fun ramp(from: Float, to: Float, ms: Long, done: () -> Unit) {
+            stopFade()
+            val target = wrappedPlayer
+            val began = SystemClock.uptimeMillis()
+            val step = object : Runnable {
+                override fun run() {
+                    val f = ((SystemClock.uptimeMillis() - began).toFloat() / ms).coerceIn(0f, 1f)
+                    target.volume = from + (to - from) * f
+                    if (f < 1f) fadeHandler.postDelayed(this, 16) else { fadeTask = null; done() }
+                }
+            }
+            fadeTask = step
+            fadeHandler.post(step)
+        }
+
+        private fun pauseWithFade() {
+            val w = wrappedPlayer
+            if (!w.isPlaying || crossfade.isTransitioning()) {
+                stopFade()
+                super.pause()
+                return
+            }
+            val resting = if (fadeTask != null) 1f else w.volume
+            ramp(w.volume, 0f, 220) {
+                super@SessionPlayer.pause()
+                // Paused, so nothing is heard: put the volume back for whatever starts it next.
+                w.volume = resting
+            }
+        }
+
+        private fun playWithFade(start: () -> Unit) {
+            val w = wrappedPlayer
+            if (crossfade.isTransitioning()) {
+                stopFade()
+                start()
+                return
+            }
+            if (w.isPlaying) {
+                // Resumed while still fading out: cancel the pause and come back up.
+                if (fadeTask != null) ramp(w.volume, 1f, 180) {}
+                start()
+                return
+            }
+            stopFade()
+            w.volume = 0f
+            start()
+            ramp(0f, 1f, 260) {}
         }
 
         // Not blocked when locked: stopping is this device going quiet, which
@@ -9278,14 +9341,15 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
-            if (lockedTransport(playWhenReady)) return
-            if (playWhenReady) onUserIntent() else onAutoMixInterruptingIntent()
-            if (playWhenReady && deferPlayToParty()) return
+            if (!playWhenReady) { pause(); return }
+            if (lockedTransport(true)) return
+            onUserIntent()
+            if (deferPlayToParty()) return
             if (cast.active) {
-                if (playWhenReady) cast.play() else cast.pause()
+                cast.play()
                 return
             }
-            super.setPlayWhenReady(playWhenReady)
+            playWithFade { super.setPlayWhenReady(true) }
         }
 
         private fun onAutoMixInterruptingIntent() {
