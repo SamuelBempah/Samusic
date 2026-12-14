@@ -95,7 +95,7 @@ object Innertube {
      * version moves every few days, and the one that matters is the one
      * [webRemixVersion] reports.
      */
-    private const val WEB_REMIX_VERSION = "1.20250101.01.00"
+    private const val WEB_REMIX_VERSION = "1.20261207.01.00"
     private const val WEB_REMIX_CLIENT_ID = "67"
 
     /**
@@ -366,7 +366,30 @@ object Innertube {
      * to be treated as something other than a music client.
      */
     private val webRemixVersion: String
-        get() = scope?.clientVersion ?: WEB_REMIX_VERSION
+        get() = scope?.clientVersion ?: guestVersion ?: WEB_REMIX_VERSION
+
+    /** The live WEB_REMIX version read for a signed-out session, which has no [scope] to carry one. */
+    @Volatile private var guestVersion: String? = null
+    private val guestLock = Mutex()
+
+    /**
+     * Signed out, the version claimed was a pinned one that grows older every week, and YouTube
+     * eventually answers a browse from a version that stale with 400 "invalid argument". Read the
+     * current one from the shell instead, once. Fails open.
+     */
+    private suspend fun ensureGuestVersion(force: Boolean = false) {
+        if (cookie != null || (!force && guestVersion != null)) return
+        guestLock.withLock {
+            if (!force && guestVersion != null) return
+            runCatching {
+                val html = client.get("$MUSIC_ORIGIN/") {
+                    header("User-Agent", WEB_USER_AGENT)
+                    header("Accept-Language", acceptLanguageHeader)
+                }.bodyAsText()
+                CONFIG_CLIENT_VERSION.find(html)?.groupValues?.get(1)
+            }.getOrNull()?.let { guestVersion = it }
+        }
+    }
 
     /**
      * Reads the session scope, once per cookie, before anything that depends on
@@ -889,7 +912,7 @@ object Innertube {
     suspend fun pingAtr(baseUrl: String, cpn: String): Int {
         // Playback can outlive the Activity that restored the session. Ensure
         // the selected profile's headers exist before this first history ping.
-        if (cookie != null) ensureSessionScope()
+        if (cookie != null) ensureSessionScope() else ensureGuestVersion()
         val session = scope
         return client.get(baseUrl) {
             parameter("cpn", cpn)
@@ -1199,6 +1222,27 @@ object Innertube {
     // ---- Request plumbing ---------------------------------------------------
 
     private suspend fun postMusic(
+        endpoint: String,
+        query: Map<String, String> = emptyMap(),
+        region: String? = currentRegion,
+        language: String? = null,
+        bodyExtras: JsonObjectBuilder.() -> Unit,
+    ): JsonObject {
+        try {
+            return postMusicOnce(endpoint, query, region, language, bodyExtras)
+        } catch (e: io.ktor.client.plugins.ClientRequestException) {
+            if (e.response.status.value != 400) throw e
+            // "Request contains an invalid argument" on a request that was fine yesterday is
+            // nearly always a stale client version or visitor id. Read both afresh and ask once more.
+            Log.w(TAG, "400 from $endpoint; refreshing the client version and visitor id and retrying once")
+            visitorData = null
+            visitorDataIsSessionBound = false
+            if (cookie != null) refreshSessionScope() else ensureGuestVersion(force = true)
+            return postMusicOnce(endpoint, query, region, language, bodyExtras)
+        }
+    }
+
+    private suspend fun postMusicOnce(
         endpoint: String,
         query: Map<String, String> = emptyMap(),
         /** The context's `gl`; null sends none. */
