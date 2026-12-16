@@ -645,6 +645,18 @@ object Downloads {
     private fun isLocalArtwork(url: String): Boolean =
         url.startsWith("file:") || url.startsWith("content:")
 
+    /**
+     * Takes one track out of a downloaded playlist or album's list without touching its file — the
+     * song stays in Downloads and in any other release that lists it. The release goes when its last
+     * track does.
+     */
+    fun removeFromCollection(id: String, videoId: String) {
+        val current = _collections.value[id] ?: return
+        val left = current.videoIds.filterNot { it == videoId }
+        if (left.size == current.videoIds.size) return
+        if (left.isEmpty()) forgetCollection(id) else recordCollections { it + (id to current.copy(videoIds = left)) }
+    }
+
     /** Drop a release from the record without touching the files under it. */
     fun forgetCollection(id: String) {
         if (id !in _collections.value) return

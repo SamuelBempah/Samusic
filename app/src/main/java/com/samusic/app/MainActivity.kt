@@ -4851,6 +4851,15 @@ private fun SamusicApp(
                             com.samusic.app.data.spotify.LocalPlaylistStore.removeSong(id, song)
                             viewModel.reloadLocalDetail(id)
                         }
+                    } ?: detail?.browseId
+                    ?.takeIf { !fromPlayer && Downloads.recordIdOf(it) != null }
+                    ?.let { id ->
+                        {
+                            // A playlist downloaded whole: out of the list, file kept.
+                            songActions = null
+                            Downloads.recordIdOf(id)?.let { record -> Downloads.removeFromCollection(record, song.videoId) }
+                            viewModel.reloadLocalDetail(id)
+                        }
                     },
                 onRemoveFromCache = if (inCache) {
                     {
