@@ -1518,9 +1518,9 @@ object Downloads {
                 sourceRoute(context, track, kept)?.let { return it }
             }
         }
-        fromSources(track, quality)?.let { kept ->
-            sourceRoute(context, track, kept)?.let { return it }
-        }
+        // Straight from YouTube. Searching the add-on sources for a copy first took most of a
+        // minute per song and is what stalled whole playlists, so it is no longer part of a
+        // download; a song that is itself a source's row still comes from that source, above.
         if (row != null) {
             val name = SourceRegistry.config(row.first)?.displayName ?: "its source"
             error("Couldn't download this song from $name — check that it's still connected")
