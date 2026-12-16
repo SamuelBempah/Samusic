@@ -41,6 +41,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -1191,6 +1193,8 @@ object Downloads {
         try {
             // A lookup that never answers must not hold a worker forever: a few of those and the
             // rest of a playlist sits on "Starting" with nothing running.
+            // The sources get 20 s at most; YouTube then has the rest of this allowance. The sources'
+            // old 85 s budget used up the whole allowance before YouTube was ever asked.
             val plan = kotlinx.coroutines.withTimeoutOrNull(PREPARE_LIMIT_MS) { prepare(context, song) }
                 ?: error("Couldn't find a source for this song in time")
             // The manager is showing the row that was tapped, which for a music
@@ -1849,10 +1853,10 @@ object Downloads {
      * The resolver keeps to it itself (`budgetMs`), deciding on whatever has
      * answered when it runs out — see [fromSources] for why that matters.
      */
-    private const val SOURCE_LOOKUP_MS = 85_000L
+    private const val SOURCE_LOOKUP_MS = 15_000L
 
     /** How far past [SOURCE_LOOKUP_MS] the outer backstop in [fromSources] waits. */
-    private const val LOOKUP_BACKSTOP_MS = 15_000L
+    private const val LOOKUP_BACKSTOP_MS = 5_000L
 
     /**
      * The extensions a file in Music can carry that say, on their own, that a
