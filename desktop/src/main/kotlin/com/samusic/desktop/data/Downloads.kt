@@ -21,7 +21,7 @@ import java.io.File
  * one is downloaded), listed on the Downloads page and played from disk with no connection.
  */
 object Downloads {
-    @Serializable private data class Entry(val id: String, val t: String, val a: String, val al: String? = null, val d: String? = null, val file: String, val cover: String? = null)
+    @Serializable private data class Entry(val id: String, val t: String, val a: String, val al: String? = null, val d: String? = null, val file: String, val cover: String? = null, val folder: String? = null)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true }
@@ -36,6 +36,8 @@ object Downloads {
 
     /** Downloaded songs, newest first. */
     val songs = MutableStateFlow<List<Song>>(emptyList())
+    /** Downloaded songs grouped by the playlist or album they were downloaded with (null = single songs). */
+    val groups = MutableStateFlow<List<Pair<String?, List<Song>>>>(emptyList())
     /** Songs queued or downloading, with how far along each is (0..1). */
     val active = MutableStateFlow<Map<String, Float>>(emptyMap())
 
@@ -45,14 +47,17 @@ object Downloads {
     private fun entries(): List<Entry> = runCatching { json.decodeFromString<List<Entry>>(index.readText()) }.getOrDefault(emptyList())
     private fun write(list: List<Entry>) { index.writeText(json.encodeToString(list)); publish(list) }
     private fun publish(list: List<Entry> = entries()) {
-        songs.value = list.filter { File(it.file).isFile }.reversed().map {
-            Song(it.id, it.t, it.a, it.cover?.takeIf { c -> File(c).exists() }?.let { c -> File(c).toURI().toString() }, durationText = it.d, albumName = it.al)
-        }
+        fun song(it: Entry) = Song(it.id, it.t, it.a, it.cover?.takeIf { c -> File(c).exists() }?.let { c -> File(c).toURI().toString() }, durationText = it.d, albumName = it.al)
+        val here = list.filter { File(it.file).isFile }
+        songs.value = here.reversed().map(::song)
+        // A playlist keeps the order it was downloaded in; single songs come newest first.
+        groups.value = here.groupBy { it.folder }.map { (f, l) -> f to (if (f == null) l.reversed() else l).map(::song) }
+            .sortedWith(compareBy({ it.first == null }, { it.first?.lowercase() }))
     }
 
     fun start() {
         publish()
-        scope.launch { for ((song, folder) in queue) run(song, folder) }
+        repeat(3) { scope.launch { for ((song, folder) in queue) run(song, folder) } }
     }
 
     /** Queues [song]; [folder] files it under that playlist or album's own folder. */
@@ -78,6 +83,11 @@ object Downloads {
     private fun clean(s: String) = s.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trim('.').take(90).ifBlank { "Song" }
 
     private suspend fun run(song: Song, folder: String?) {
+        kotlinx.coroutines.withTimeoutOrNull(12 * 60_000L) { runOne(song, folder) }
+            ?: run { active.value = active.value - song.videoId; Playlists.say("Timed out downloading “${song.title}”") }
+    }
+
+    private suspend fun runOne(song: Song, folder: String?) {
         val dir = (if (folder == null) root else File(root, clean(folder))).apply { mkdirs() }
         val dest = File(dir, "${clean(song.artist)} - ${clean(song.title)}.m4a").let { if (it.exists()) File(dir, "${it.nameWithoutExtension} (${song.videoId.take(4)}).m4a") else it }
         val part = File(dir, dest.name + ".part")
@@ -86,7 +96,7 @@ object Downloads {
             if (com.samusic.desktop.data.Stash.has(song.videoId)) {
                 saved.copyTo(part, overwrite = true)
             } else {
-                val stream = Player.streamFor(song.videoId)
+                val stream = kotlinx.coroutines.withTimeoutOrNull(90_000) { Player.streamFor(song.videoId) } ?: error("no stream in time")
                 fun req(from: Long, to: Long) = Request.Builder().url(stream.url).apply { stream.headers.forEach { (k, v) -> header(k, v) } }.header("Range", "bytes=$from-$to").build()
                 var pos = 0L
                 var total = -1L
@@ -111,7 +121,7 @@ object Downloads {
                     f.path.takeIf { f.exists() }
                 }.getOrNull()
             }
-            write(entries().filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, dest.path, cover))
+            write(entries().filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, dest.path, cover, folder))
         } catch (e: Exception) {
             part.delete()
             Playlists.say("Couldn't download “${song.title}”")

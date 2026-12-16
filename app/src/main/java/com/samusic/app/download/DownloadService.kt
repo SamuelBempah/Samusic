@@ -147,7 +147,11 @@ class DownloadService : Service() {
             // loop without taking the rest of the queue with it.
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
-            job.join()
+            // No single track may hold a worker for ever.
+            if (kotlinx.coroutines.withTimeoutOrNull(TRACK_LIMIT_MS) { job.join() } == null) {
+                job.cancel(); job.join()
+                Downloads.giveUp(song.videoId)
+            }
             Downloads.onIdle(song.videoId)
         }
     }
@@ -294,5 +298,8 @@ class DownloadService : Service() {
         const val IDLE_GRACE_MS = 2_000L
 
         const val IDLE_POLL_MS = 100L
+
+        /** The longest one track (a long lossless file on a slow line, say) is given. */
+        const val TRACK_LIMIT_MS = 12L * 60_000L
     }
 }

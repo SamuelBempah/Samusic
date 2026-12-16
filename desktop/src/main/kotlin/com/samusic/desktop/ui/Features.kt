@@ -117,6 +117,7 @@ fun StashPage() {
 fun DownloadsPage() {
     val songs by com.samusic.desktop.data.Downloads.songs.collectAsState()
     val busy by com.samusic.desktop.data.Downloads.active.collectAsState()
+    val groups by com.samusic.desktop.data.Downloads.groups.collectAsState()
     val liked by com.samusic.desktop.data.Library.liked.songs.collectAsState()
     val cur by Player.current.collectAsState()
     SmoothColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 36.dp, end = 36.dp, top = 12.dp, bottom = 150.dp)) {
@@ -138,11 +139,18 @@ fun DownloadsPage() {
             }
         }
         if (songs.isEmpty()) item { Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { Text("Right-click a song, or open a playlist or album, and choose Download.", style = MaterialTheme.typography.titleMedium, color = Ink.Muted) } }
-        else item {
-            Column(Modifier.fillMaxWidth()) {
-                songs.forEachIndexed { i, s ->
-                    Appear(i.coerceAtMost(10)) {
-                        SongRow(s, i, cur?.videoId == s.videoId, liked.any { it.videoId == s.videoId }, { Player.playQueue(songs, i) }, { toggleLike(s) }, { Player.playNext(s) }, { Player.enqueue(s) })
+        else groups.forEach { (folder, list) ->
+            item(folder ?: "singles") {
+                Column(Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(folder ?: "Songs", style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.weight(1f))
+                        Text("${list.size} songs", style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.padding(end = 12.dp))
+                        Pill("Play", { Player.playQueue(list, 0) }, icon = Icons.Rounded.PlayArrow)
+                    }
+                    list.forEachIndexed { i, s ->
+                        Appear(i.coerceAtMost(10)) {
+                            SongRow(s, i, cur?.videoId == s.videoId, liked.any { it.videoId == s.videoId }, { Player.playQueue(list, i) }, { toggleLike(s) }, { Player.playNext(s) }, { Player.enqueue(s) })
+                        }
                     }
                 }
             }
@@ -155,6 +163,19 @@ fun DownloadsPage() {
 fun OfflineStashCard() {
     val offline by Stash.offline.collectAsState()
     val songs by Stash.songs.collectAsState()
+    val dl by com.samusic.desktop.data.Downloads.songs.collectAsState()
+    if (offline && songs.isEmpty() && dl.isNotEmpty()) {
+        Lift(Modifier.fillMaxWidth().padding(bottom = 28.dp), { Nav.go(Route.Downloads) }, amount = 1.01f) { hovered ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (hovered) Ink.Raised else Ink.Surface).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(72.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Ink.Ember, Ink.EmberDeep))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Download, null, tint = Color(0xFF1A0B02), modifier = Modifier.size(34.dp)) }
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text("No internet connection", style = MaterialTheme.typography.labelMedium, color = Ink.Ember)
+                    Text("Downloads", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                    Text("${dl.size} songs on this PC", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                }
+            }
+        }
+    }
     AnimatedVisibility(offline && songs.isNotEmpty(), enter = fadeIn() + slideInVertically { -it / 2 }, exit = fadeOut()) {
         Lift(Modifier.fillMaxWidth().padding(bottom = 28.dp), { Nav.go(Route.Stash) }, amount = 1.01f) { hovered ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (hovered) Ink.Raised else Ink.Surface).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

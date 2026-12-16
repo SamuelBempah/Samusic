@@ -1703,6 +1703,15 @@ private fun SamusicApp(
     }
     // The Offline Stash opens as a playlist page, like any other.
     androidx.compose.runtime.SideEffect {
+        com.samusic.app.ui.samusic.Stash.openDownloaded = { c ->
+            viewModel.openDetail(
+                Downloads.pageIdFor(c.id),
+                c.title,
+                c.subtitle,
+                c.thumbnailUrl,
+                if (c.playlist) BrowseType.PLAYLIST else BrowseType.ALBUM,
+            )
+        }
         com.samusic.app.ui.samusic.Stash.openPage = {
             viewModel.openDetail(
                 com.samusic.app.ui.samusic.STASH_BROWSE_ID,

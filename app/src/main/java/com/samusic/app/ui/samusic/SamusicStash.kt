@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +54,9 @@ object Stash {
 
     /** Opens the playlist page; set by the main screen. */
     var openPage: (() -> Unit)? = null
+
+    /** Opens a downloaded playlist or album page; set by the main screen. */
+    var openDownloaded: ((com.samusic.app.download.SavedCollection) -> Unit)? = null
 
     /** At most this many songs; the rest make way for the ones listened to most. */
     const val MAX_SONGS = 50
@@ -115,37 +119,56 @@ fun StashHost() {
     }
 }
 
-/** The Offline Stash as a playlist row, where the home feed says there is no connection. */
+/**
+ * What opens with no connection, as playlist rows on the home feed: the Offline Stash when it has
+ * songs, then every playlist or album downloaded whole.
+ */
 @Composable
 fun OfflineStashCard() {
     val offline by Stash.offline.collectAsState()
     val songs by Stash.songs.collectAsState()
+    val saved by com.samusic.app.download.Downloads.saved.collectAsState()
+    val records by com.samusic.app.download.Downloads.collections.collectAsState()
+    if (!offline) return
     val ready = songs.filter { it.complete }
-    if (!offline || ready.isEmpty()) return
+    val downloaded = remember(saved, records) { com.samusic.app.download.Downloads.savedReleases(saved) }
+    if (ready.isEmpty() && downloaded.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    if (ready.isNotEmpty()) {
+        OfflineRow("Offline Stash", "Playlist · ${ready.size} songs", { Stash.openPage?.invoke() }) {
+            StashCover(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), label = false)
+        }
+    }
+    downloaded.forEach { c ->
+        val have = c.videoIds.count { it in saved }
+        OfflineRow(c.title, "${if (c.playlist) "Playlist" else "Album"} · $have songs downloaded", { Stash.openDownloaded?.invoke(c) }) {
+            AsyncImage(
+                model = c.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(scheme.surfaceVariant),
+            )
+        }
+    }
+}
+
+@Composable
+private fun OfflineRow(title: String, subtitle: String, onClick: () -> Unit, cover: @Composable () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable { Stash.openPage?.invoke() }
+            .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StashCover(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), label = false)
+        cover()
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(
-                "Offline Stash",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onBackground,
-            )
-            Text(
-                "Playlist · ${ready.size} songs",
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = scheme.onBackground, maxLines = 1)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

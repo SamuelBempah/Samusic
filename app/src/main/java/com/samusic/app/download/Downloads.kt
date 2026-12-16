@@ -1174,6 +1174,11 @@ object Downloads {
      * shared between them but the two state flows, and both are written through
      * atomic updates for exactly that reason.
      */
+    private const val PREPARE_LIMIT_MS = 90_000L
+
+    /** Called when a track has run for too long and was cancelled. */
+    internal fun giveUp(videoId: String) = fail(videoId, "Timed out")
+
     internal suspend fun run(context: Context, song: Song) = withContext(Dispatchers.IO) {
         val id = song.videoId
         // Set before the lookup, not after it. Resolving where a lossless track
@@ -1184,7 +1189,10 @@ object Downloads {
         DownloadSession.running(id, 0f)
 
         try {
-            val plan = prepare(context, song)
+            // A lookup that never answers must not hold a worker forever: a few of those and the
+            // rest of a playlist sits on "Starting" with nothing running.
+            val plan = kotlinx.coroutines.withTimeoutOrNull(PREPARE_LIMIT_MS) { prepare(context, song) }
+                ?: error("Couldn't find a source for this song in time")
             // The manager is showing the row that was tapped, which for a music
             // video is the wrong title and the wrong cover for the file actually
             // being written. Corrected here rather than left to disagree with
