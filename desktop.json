@@ -1,0 +1,12 @@
+{
+  "version": "1.11.2",
+  "notes": "Samusic for PC 1.11.2\n- Songs start sooner: the quick and careful lookups now race, the next two songs are prepared ahead, and hovering a song for a moment prepares it so a click starts it at once.\n- Louder: new \"Extra loud\" setting (on by default) adds 6 dB, and volume now starts at 100%. Turn it off in Settings if loud songs sound harsh.\n",
+  "jar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.11.2-win.jar",
+    "sha256": "c4fbebc482d9e899b8ffc23e116a7aad8f836b8a1c5a6b75487e4949edbae204"
+  },
+  "linuxJar": {
+    "url": "https://raw.githubusercontent.com/SamuelBempah/samusic/updates/Samusic-Desktop-1.11.2-linux.jar",
+    "sha256": "69e5f7a13273299aa2634f24b417ba00339556c7d78c9e7805800824eab5c17b"
+  }
+}
