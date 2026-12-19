@@ -26,6 +26,7 @@ import com.samusic.desktop.ui.Nav
 import com.samusic.desktop.ui.Route
 import com.samusic.desktop.ui.SamusicTheme
 import com.samusic.desktop.update.Updater
+import okio.Path.Companion.toOkioPath
 
 private fun smoke(file: String) = kotlinx.coroutines.runBlocking {
     val v = com.samusic.desktop.play.VideoFrames(width = 1080, height = 1080)
@@ -36,7 +37,23 @@ private fun smoke(file: String) = kotlinx.coroutines.runBlocking {
     System.exit(0)
 }
 
+/** Plays [url] through the stream proxy and the real audio engine, and reports what happened (a developer check). */
+private fun audioSmoke(url: String) = kotlinx.coroutines.runBlocking {
+    var failed: String? = null
+    var ended = false
+    val e = com.samusic.desktop.play.AudioEngine(onEnded = { ended = true }, onFailed = { failed = it })
+    e.load(com.samusic.desktop.play.StreamProxy.serve(url, emptyMap(), "m4a"))
+    kotlinx.coroutines.delay(4000)
+    println("AUDIO duration=${e.durationMs.value} pos=${e.positionMs.value} playing=${e.playing.value} failed=$failed")
+    e.seek(15000); kotlinx.coroutines.delay(1500)
+    println("AUDIO after seek pos=${e.positionMs.value} playing=${e.playing.value} failed=$failed")
+    kotlinx.coroutines.delay(6000)
+    println("AUDIO ended=$ended pos=${e.positionMs.value} failed=$failed")
+    System.exit(0)
+}
+
 fun main(args: Array<String>) {
+    args.indexOf("--audio-smoke").takeIf { it >= 0 }?.let { return audioSmoke(args[it + 1]) }
     args.indexOf("--smoke").takeIf { it >= 0 }?.let { return smoke(args[it + 1]) }
     if (System.getProperty("os.name").contains("Windows") && System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "DIRECT3D")
     Feed.demo = "--demo" in args
@@ -45,12 +62,20 @@ fun main(args: Array<String>) {
     if ("--eq" in args) Nav.go(Route.Equalizer)
     if (!Feed.demo) Boot.init()
     if (!Feed.demo) com.samusic.desktop.auth.Account.restore()
+    if (!Feed.demo) Player.restore()
     com.samusic.desktop.data.Stats.start()
     com.samusic.desktop.data.Stash.start()
     com.samusic.desktop.data.Downloads.start()
     com.samusic.desktop.data.Sound.apply()
     com.samusic.desktop.ui.Ink.Ember = androidx.compose.ui.graphics.Color(com.samusic.desktop.data.Accent.entries[com.samusic.desktop.data.Prefs.int("accent", 0).coerceIn(0, 3)].color)
     Updater.check()
+    // Covers are cached on disk, so a page you've seen draws at once the next time, and the next launch.
+    coil3.SingletonImageLoader.setSafe { ctx ->
+        coil3.ImageLoader.Builder(ctx)
+            .memoryCache { coil3.memory.MemoryCache.Builder().maxSizePercent(ctx, 0.25).build() }
+            .diskCache { coil3.disk.DiskCache.Builder().directory(java.io.File(AppDirs.cache, "images").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
+            .build()
+    }
     application {
         val windowState = androidx.compose.runtime.remember { restoredWindow() }
         androidx.compose.runtime.LaunchedEffect(windowState) {

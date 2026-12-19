@@ -159,7 +159,7 @@ fun TrackBanner(modifier: Modifier) {
     AnimatedVisibility(on && shown != null && !Nav.stageOpen, modifier, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
         val s = shown
         Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Ink.Raised).border(1.dp, Ink.Line, RoundedCornerShape(18.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(s?.thumbnailUrl, Modifier.size(44.dp), radius = 10.dp)
+            Cover(s?.thumbnailUrl, Modifier.size(44.dp), radius = 10.dp, px = 120)
             Column(Modifier.padding(horizontal = 14.dp)) {
                 Text("Now playing", style = MaterialTheme.typography.labelSmall, color = Ink.Ember)
                 Text(s?.title.orEmpty(), style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1)

@@ -63,9 +63,12 @@ object Account {
             r.onSuccess { cookie ->
                 runCatching { file.writeText(cookie) }
                 Innertube.cookie = cookie
+                com.samusic.app.data.innertube.Innertube.selectChannel(null, null)
+                com.samusic.app.data.innertube.StreamResolver.onSessionChanged()
                 signedIn.value = true
                 message.value = null
                 activeKey.value = null
+                com.samusic.desktop.data.Feed.forgetAll()
                 refresh()
                 openChooser()
             }.onFailure { message.value = it.message ?: "Sign-in didn't finish" }
@@ -89,6 +92,8 @@ object Account {
         choosing.value = false
         profile.value = null
         library.value = null
+        com.samusic.app.data.innertube.StreamResolver.onSessionChanged()
+        com.samusic.desktop.data.Feed.forgetAll()
         refresh()
     }
 
@@ -100,6 +105,9 @@ object Account {
         library.value = null
         channels.value = emptyList()
         activeKey.value = null
+        com.samusic.app.data.innertube.Innertube.selectChannel(null, null)
+        com.samusic.app.data.innertube.StreamResolver.onSessionChanged()
+        com.samusic.desktop.data.Feed.forgetAll()
         com.samusic.desktop.data.Playlists.clear()
     }
 

@@ -56,11 +56,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import com.samusic.app.data.model.Song
 
 /** A cover, with the app's own placeholder behind it so a slow image never leaves a hole. */
 @Composable
-fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop: ContentScale = ContentScale.Crop, px: Int = 544) {
+fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop: ContentScale = ContentScale.Crop, px: Int = 360) {
     val shape = RoundedCornerShape(radius)
     Box(
         modifier.clip(shape).background(
@@ -70,12 +71,13 @@ fun Cover(url: String?, modifier: Modifier = Modifier, radius: Dp = 12.dp, crop:
     ) {
         Icon(Icons.Rounded.MusicNote, null, tint = Ink.Line, modifier = Modifier.fillMaxSize(0.35f))
         if (!url.isNullOrBlank()) {
-            val shown = remember(url) { androidx.compose.animation.core.Animatable(0f) }
+            val ctx = coil3.compose.LocalPlatformContext.current
+            val request = remember(url, px) { coil3.request.ImageRequest.Builder(ctx).data(sharp(url, px)).crossfade(120).build() }
             AsyncImage(
-                model = sharp(url, px), contentDescription = null, contentScale = crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown.value },
+                model = request,
+                contentDescription = null, contentScale = crop,
+                modifier = Modifier.fillMaxSize(),
             )
-            LaunchedEffect(url) { shown.animateTo(1f, tween(380)) }
         }
     }
 }
@@ -98,7 +100,7 @@ fun Lift(
 ) {
     val (source, hovered) = hoverState()
     val pressed by source.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) 0.96f else if (hovered) amount else 1f, androidx.compose.animation.core.spring(0.62f, 520f), label = "lift")
+    val s by animateFloatAsState(if (pressed) 0.96f else if (hovered) amount else 1f, androidx.compose.animation.core.tween(110), label = "lift")
     Box(
         modifier
             .scale(s)
@@ -230,7 +232,7 @@ private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolea
                 ).value,
             )
             .hoverable(source)
-            .pointerInput(song.videoId) { detectTapGestures(onDoubleTap = { play() }, onTap = { play() }) }
+            .clickable(interactionSource = source, indication = null) { play() }
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -243,7 +245,7 @@ private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolea
                 )
             }
         }
-        Cover(song.thumbnailUrl, Modifier.size(44.dp), radius = 8.dp)
+        Cover(song.thumbnailUrl, Modifier.size(44.dp), radius = 8.dp, px = 120)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -289,9 +291,10 @@ fun Equalizer(modifier: Modifier = Modifier, color: Color = Ink.Ember) {
 /** Fades and rises into place, a beat after [index]. */
 @Composable
 fun Appear(index: Int = 0, content: @Composable () -> Unit) {
+    if (index > 5) { content(); return }
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(index.coerceAtMost(8) * 70L); a.animateTo(1f, tween(420, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 26f }) { content() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(index * 25L); a.animateTo(1f, tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Box(Modifier.graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 10f }) { content() }
 }
 
 

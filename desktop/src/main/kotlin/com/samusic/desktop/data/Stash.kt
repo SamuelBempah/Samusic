@@ -45,29 +45,41 @@ object Stash {
 
     fun file(id: String) = File(dir, "$id.m4a")
     fun cover(id: String) = File(dir, "$id.jpg")
-    fun has(id: String) = file(id).let { it.isFile && it.length() > 0 }
+    fun has(id: String) = ids.value.contains(id)
+    private val ids = MutableStateFlow<Set<String>>(emptySet())
 
     fun start() {
         synchronized(this) { prune() }
         reload()
         scope.launch {
             while (true) {
-                val now = !online()
+                // Two misses in a row before the app calls itself offline: one dropped packet isn't an outage.
+                var now = !online()
+                if (now) { delay(1500); now = !online() }
                 if (now != offline.value) offline.value = now
-                delay(3000)
+                delay(if (now) 4000 else 15000)
             }
         }
     }
 
-    private fun online() = runCatching { Socket().use { it.connect(InetSocketAddress("1.1.1.1", 443), 1500); true } }.getOrDefault(false)
+    /**
+     * Whether the internet is reachable at all. Tries a few well-known hosts by name and by address, and
+     * says "offline" only when every one fails, so a network that blocks one of them never looks offline.
+     */
+    private fun online(): Boolean = listOf("music.youtube.com" to 443, "www.google.com" to 443, "1.1.1.1" to 443, "8.8.8.8" to 53).any { (h, p) ->
+        runCatching { Socket().use { it.connect(InetSocketAddress(h, p), 2500); true } }.getOrDefault(false)
+    }
 
     fun setEnabled(on: Boolean) { enabled.value = on; Prefs.setInt("stash", if (on) 1 else 0) }
 
-    private fun entries(): List<Entry> = runCatching { json.decodeFromString<List<Entry>>(index.readText()) }.getOrDefault(emptyList())
+    @Volatile private var cached: List<Entry>? = null
+    private fun entries(): List<Entry> = cached ?: runCatching { json.decodeFromString<List<Entry>>(index.readText()) }.getOrDefault(emptyList()).also { cached = it }
+    private fun writeEntries(list: List<Entry>) { cached = list; runCatching { index.writeText(json.encodeToString(list)) } }
 
     private fun reload() {
         val e = entries().filter { has(it.id) }
         songs.value = e.sortedByDescending { it.at }.map { Song(it.id, it.t, it.a, cover(it.id).takeIf(File::exists)?.toURI()?.toString(), durationText = it.d, albumName = it.al) }
+        ids.value = e.map { it.id }.toSet()
         bytes.value = dir.listFiles()?.sumOf { it.length() } ?: 0L
     }
 
@@ -100,7 +112,7 @@ object Stash {
             val id = f.name.substringBefore('.')
             if (f.name != "plays.json" && f.name != "index.json" && !f.name.endsWith(".part") && id !in ids) f.delete()
         }
-        runCatching { index.writeText(json.encodeToString(keep)) }
+        writeEntries(keep)
         return keep.size < all.size
     }
 
@@ -111,20 +123,7 @@ object Stash {
         scope.launch {
             val part = File(dir, "${song.videoId}.part")
             try {
-                fun req(from: Long, to: Long) = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.header("Range", "bytes=$from-$to").build()
-                var pos = 0L
-                var total = -1L
-                part.outputStream().use { out ->
-                    while (total < 0 || pos < total) {
-                        Http.client.newCall(req(pos, pos + 1_048_575)).execute().use { r ->
-                            if (!r.isSuccessful) error("HTTP ${r.code}")
-                            if (total < 0) total = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: error("no length")
-                            val b = r.body!!.bytes()
-                            out.write(b); pos += b.size
-                            if (b.isEmpty()) error("empty")
-                        }
-                    }
-                }
+                com.samusic.desktop.play.Fetch.toFile(url, headers, part)
                 synchronized(this@Stash) { prune(room = 1) }
                 part.renameTo(file(song.videoId))
                 song.thumbnailUrl?.let { u ->
@@ -133,7 +132,7 @@ object Stash {
                     }
                 }
                 val list = entries().filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, System.currentTimeMillis())
-                index.writeText(json.encodeToString(list))
+                writeEntries(list)
                 reload()
             } catch (_: Exception) {
                 part.delete()

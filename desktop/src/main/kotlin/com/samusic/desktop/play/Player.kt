@@ -11,7 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +27,7 @@ enum class Repeat { Off, All, One }
  */
 object Player {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val engine = AudioEngine(onEnded = { scope.launch { advance(auto = true) } }, onFailed = ::failed)
+    private val engine = AudioEngine(onEnded = { scope.launch { advance(auto = true) } }, onFailed = ::engineFailed)
 
     private val _queue = MutableStateFlow<List<Song>>(emptyList())
     val queue: StateFlow<List<Song>> = _queue.asStateFlow()
@@ -86,51 +88,114 @@ object Player {
         _current.value = song
         _message.value = null
         _loading.value = true
+        retried = false
+        resumeAt = null
         Library.recent.push(song)
         Stash.note(song)
         loadJob?.cancel()
-        loadJob = scope.launch {
-            try {
-                val downloaded = com.samusic.desktop.data.Downloads.file(song.videoId)
-                val saved = downloaded ?: Stash.file(song.videoId)
-                if (downloaded != null || Stash.has(song.videoId)) {
-                    // Saved on this PC: no network needed.
-                    _loading.value = false
-                    engine.load(saved.toURI().toString())
-                } else {
-                    if (Stash.offline.value) error("No connection — this song isn't downloaded or in your Offline Stash")
-                    val stream = resolve(song.videoId)
-                    _loading.value = false
-                    engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"))
-                    Stash.offer(song, stream.url, stream.headers)
-                    prefetchNext()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                TrackLog.w("Player", "couldn't open ${song.videoId}: ${e.message}")
+        loadJob = scope.launch { open(song, fresh = false) }
+    }
+
+    /** Whether the current song has already been given its second chance. */
+    @Volatile private var retried = false
+
+    /**
+     * Gets [song] playing: from disk if it's saved, otherwise streamed. The network is never ruled out in
+     * advance — if it really is down, the lookup fails and says so.
+     */
+    private suspend fun open(song: Song, fresh: Boolean, startMs: Long = 0L) {
+        try {
+            val downloaded = com.samusic.desktop.data.Downloads.file(song.videoId)
+            if (downloaded != null || Stash.has(song.videoId)) {
                 _loading.value = false
-                failed(e.message ?: "Couldn't play this one")
+                engine.load((downloaded ?: Stash.file(song.videoId)).toURI().toString(), startMs = startMs)
+                return
             }
+            if (fresh) forget(song.videoId)
+            val stream = kotlinx.coroutines.withTimeoutOrNull(60_000) { resolve(song.videoId) }
+                ?: error(if (Stash.offline.value) "No connection" else "YouTube took too long to answer")
+            if (_current.value?.videoId != song.videoId) return
+            _loading.value = false
+            if (fresh) {
+                // The streaming route stumbled once; take the song whole to disk and play that, which can't stall.
+                val tmp = java.io.File(com.samusic.desktop.AppDirs.cache, "play-${song.videoId}.m4a")
+                withContext(Dispatchers.IO) { Fetch.toFile(stream.url, stream.headers, tmp) }
+                if (_current.value?.videoId != song.videoId) return
+                engine.load(tmp.toURI().toString(), startMs = startMs)
+            } else {
+                engine.load(StreamProxy.serve(stream.url, stream.headers, "m4a"), startMs = startMs)
+            }
+            failures = 0
+            Stash.offer(song, stream.url, stream.headers)
+            prefetchNext()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w("Player", "couldn't open ${song.videoId}: ${e.message}")
+            _loading.value = false
+            failed(friendly(e))
         }
     }
 
-    private val streams = LinkedHashMap<String, Pair<InnerTubeXResolver.Extracted, Long>>()
-
-    suspend fun streamFor(videoId: String) = resolve(videoId)
-
-    private suspend fun resolve(videoId: String): InnerTubeXResolver.Extracted {
-        synchronized(streams) {
-            streams[videoId]?.takeIf { System.currentTimeMillis() - it.second < 3_600_000 }?.let { return it.first }
+    private fun friendly(e: Exception): String {
+        val m = e.message.orEmpty()
+        return when {
+            e is java.net.UnknownHostException || e is java.net.SocketTimeoutException || e is java.net.ConnectException || "No connection" in m ->
+                "Can't reach YouTube — check your connection"
+            m.isBlank() || m == "null" -> "Couldn't play this one"
+            else -> m.take(120)
         }
-        val got = InnerTubeXResolver.extract(videoId, maxKbps = 192, requireM4a = true)
-            ?: error("No audio stream found")
+    }
+
+    /** The decoder gave up on the streamed song: once, retry with a fresh address saved whole to disk. */
+    private fun engineFailed(message: String) {
+        val song = _current.value ?: return
+        if (!retried && !Stash.has(song.videoId) && com.samusic.desktop.data.Downloads.file(song.videoId) == null) {
+            retried = true
+            _loading.value = true
+            loadJob?.cancel()
+            loadJob = scope.launch { open(song, fresh = true) }
+        } else {
+            failed(message)
+        }
+    }
+
+    /** A playable stream: its address and the headers a fetch of it must wear. */
+    class Resolved(val url: String, val headers: Map<String, String>)
+
+    private val streams = LinkedHashMap<String, Pair<Resolved, Long>>()
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Resolved>>()
+
+    suspend fun streamFor(videoId: String): Resolved = resolve(videoId)
+
+    /**
+     * The stream for [videoId], as AAC (what JavaFX can decode). Goes through the same walk the phone
+     * uses for downloads: several YouTube clients, each proven with a real read, then a page-scrape
+     * fallback. Two callers asking for one song share one walk.
+     */
+    private suspend fun resolve(videoId: String): Resolved {
+        synchronized(streams) {
+            streams[videoId]?.takeIf { System.currentTimeMillis() - it.second < 1_800_000 }?.let { return it.first }
+        }
+        val walk = pending.getOrPut(videoId) {
+            scope.async {
+                try {
+                    val s = com.samusic.app.data.innertube.StreamResolver.resolveForDownload(videoId, maxKbps = 256, requireM4a = true)
+                    Resolved(s.url, com.samusic.app.data.innertube.StreamResolver.mediaHeadersFor(s.url))
+                } finally {
+                    pending.remove(videoId)
+                }
+            }
+        }
+        val got = walk.await()
         synchronized(streams) {
             streams[videoId] = got to System.currentTimeMillis()
             while (streams.size > 12) streams.remove(streams.keys.first())
         }
         return got
     }
+
+    fun forget(videoId: String) { synchronized(streams) { streams.remove(videoId) } }
 
     /** Opens the next song's stream address ahead of time, so the change is instant. */
     private fun prefetchNext() {
@@ -154,7 +219,39 @@ object Player {
         if (++failures <= 3) scope.launch { advance(auto = true) }
     }
 
+    // ---- picking up where you left off ----------------------------------------------------------
+
+    @Volatile private var resumeAt: Long? = null
+
+    /** Puts back the queue, song and position from last time, paused; the first Play continues from there. */
+    fun restore() {
+        val q = com.samusic.desktop.data.decodeSongs(com.samusic.desktop.data.Prefs.str("resume.queue", ""))
+        val i = com.samusic.desktop.data.Prefs.int("resume.index", 0)
+        if (q.isEmpty() || i !in q.indices) return
+        _queue.value = q; _index.value = i; _current.value = q[i]
+        resumeAt = com.samusic.desktop.data.Prefs.str("resume.pos", "0").toLongOrNull() ?: 0L
+        scope.launch {
+            var lastKey = ""
+            while (true) {
+                kotlinx.coroutines.delay(5000)
+                val song = _current.value ?: continue
+                val key = "${song.videoId}:${_queue.value.size}"
+                if (key != lastKey) { lastKey = key; com.samusic.desktop.data.Prefs.setStr("resume.queue", com.samusic.desktop.data.encodeSongs(_queue.value.take(300))); com.samusic.desktop.data.Prefs.setInt("resume.index", _index.value) }
+                if (engine.playing.value) com.samusic.desktop.data.Prefs.setStr("resume.pos", engine.positionMs.value.toString())
+            }
+        }
+    }
+
     fun toggle() {
+        val back = resumeAt
+        val now = _current.value
+        if (back != null && now != null) {
+            resumeAt = null
+            _loading.value = true
+            loadJob?.cancel()
+            loadJob = scope.launch { open(now, fresh = false, startMs = back) }
+            return
+        }
         if (_current.value == null) return
         if (engine.playing.value) engine.pause() else engine.play()
     }

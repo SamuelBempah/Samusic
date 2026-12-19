@@ -90,7 +90,7 @@ fun App() {
                     androidx.compose.animation.AnimatedContent(
                         Nav.current,
                         transitionSpec = {
-                            (fadeIn(androidx.compose.animation.core.tween(280, 90)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it / 24 }) togetherWith fadeOut(androidx.compose.animation.core.tween(120))
+                            fadeIn(androidx.compose.animation.core.tween(140)) togetherWith fadeOut(androidx.compose.animation.core.tween(60))
                         },
                         label = "page",
                     ) { r ->
@@ -197,7 +197,7 @@ private fun Dock(modifier: Modifier) {
     val song by Player.current.collectAsState()
     val playing by Player.playing.collectAsState()
     val posS = Player.positionMs.collectAsState()
-    val durS = Player.durationMs.collectAsState()
+    val dur by Player.durationMs.collectAsState()
     val shuffle by Player.shuffle.collectAsState()
     val repeat by Player.repeat.collectAsState()
     val liked by Library.liked.songs.collectAsState()
@@ -207,13 +207,13 @@ private fun Dock(modifier: Modifier) {
     Row(
         modifier.fillMaxWidth(0.82f).height(84.dp).clip(RoundedCornerShape(26.dp))
             .background(Ink.Surface.copy(alpha = 0.94f)).border(1.dp, Brush.horizontalGradient(listOf(Ink.Line, Ink.Ember.copy(alpha = if (playing) 0.55f else 0.15f), Ink.Line)), RoundedCornerShape(26.dp))
-            .drawBehind { val f = if (durS.value > 0) (posS.value.toFloat() / durS.value).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
+            .drawBehind { val f = if (dur > 0) (posS.value.toFloat() / dur).coerceIn(0f, 1f) else 0f; drawRect(Ink.Ember, Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * f, 3f)) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f).clickable(enabled = s != null) { Nav.stageOpen = true }, verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.animation.AnimatedContent(s?.videoId, transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(280)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), 0.85f)) togetherWith fadeOut(androidx.compose.animation.core.tween(120)) }, label = "dockcover") {
-                Cover(s?.thumbnailUrl, Modifier.size(54.dp), radius = 12.dp)
+                Cover(s?.thumbnailUrl, Modifier.size(54.dp), radius = 12.dp, px = 160)
             }
             Column(Modifier.padding(horizontal = 14.dp).weight(1f, fill = false)) {
                 androidx.compose.animation.AnimatedContent(s?.title ?: "Nothing playing", transitionSpec = { (fadeIn(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 2 }) togetherWith (fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 2 }) }, label = "docktitle") { t ->
@@ -238,9 +238,9 @@ private fun Dock(modifier: Modifier) {
                 IconBtn(Icons.Rounded.Repeat, "Repeat", { Player.cycleRepeat() }, size = 36.dp, tint = if (repeat.name != "Off") Ink.Ember else Ink.Muted)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(fmtTime(posS.value), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
+                PositionText()
                 Seek(Modifier.weight(1f))
-                Text(if (loading) "…" else fmtTime(durS.value), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
+                Text(if (loading) "…" else fmtTime(dur), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
             }
         }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
@@ -250,6 +250,12 @@ private fun Dock(modifier: Modifier) {
             IconBtn(Icons.Rounded.OpenInFull, "Stage", { if (s != null) Nav.stageOpen = true }, size = 38.dp, tint = Ink.Ember)
         }
     }
+}
+
+@Composable
+private fun PositionText() {
+    val pos by Player.positionMs.collectAsState()
+    Text(fmtTime(pos), style = MaterialTheme.typography.labelSmall, color = Ink.Muted, modifier = Modifier.width(42.dp))
 }
 
 @Composable
@@ -284,7 +290,7 @@ private fun QueuePanel() {
                         .clickable { Player.playIndex(i) }.padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Cover(s.thumbnailUrl, Modifier.size(42.dp), radius = 8.dp)
+                    Cover(s.thumbnailUrl, Modifier.size(42.dp), radius = 8.dp, px = 120)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(s.title, style = MaterialTheme.typography.titleSmall, color = if (here) Ink.Ember else Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(s.artist, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -398,7 +404,7 @@ private fun AccountTile() {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(16.dp)).background(Ink.Surface).padding(12.dp)) {
         if (signedIn) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(profile?.thumbnailUrl, Modifier.size(38.dp), radius = 50.dp)
+                Cover(profile?.thumbnailUrl, Modifier.size(38.dp), radius = 50.dp, px = 100)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(profile?.name ?: "Signed in", style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("YouTube Music", style = MaterialTheme.typography.labelSmall, color = Ink.Mint)

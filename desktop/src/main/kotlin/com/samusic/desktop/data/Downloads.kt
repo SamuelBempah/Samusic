@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -41,11 +42,19 @@ object Downloads {
     /** Songs queued or downloading, with how far along each is (0..1). */
     val active = MutableStateFlow<Map<String, Float>>(emptyMap())
 
-    fun has(id: String) = file(id) != null
-    fun file(id: String): File? = entries().firstOrNull { it.id == id }?.let { File(it.file) }?.takeIf { it.isFile && it.length() > 0 }
+    fun has(id: String) = byId[id] != null
+    fun file(id: String): File? = byId[id]?.let { File(it.file) }?.takeIf { it.isFile && it.length() > 0 }
 
-    private fun entries(): List<Entry> = runCatching { json.decodeFromString<List<Entry>>(index.readText()) }.getOrDefault(emptyList())
-    private fun write(list: List<Entry>) { index.writeText(json.encodeToString(list)); publish(list) }
+    /** The index, kept in memory: lookups happen on every row, and workers write at the same time. */
+    @Volatile private var all: List<Entry>? = null
+    @Volatile private var byId: Map<String, Entry> = emptyMap()
+    private fun entries(): List<Entry> = all ?: runCatching { json.decodeFromString<List<Entry>>(index.readText()) }.getOrDefault(emptyList()).also { all = it; byId = it.associateBy { e -> e.id } }
+    private fun write(list: List<Entry>) {
+        all = list; byId = list.associateBy { it.id }
+        runCatching { index.writeText(json.encodeToString(list)) }
+        publish(list)
+    }
+    private fun update(change: (List<Entry>) -> List<Entry>) = synchronized(this) { write(change(entries())) }
     private fun publish(list: List<Entry> = entries()) {
         fun song(it: Entry) = Song(it.id, it.t, it.a, it.cover?.takeIf { c -> File(c).exists() }?.let { c -> File(c).toURI().toString() }, durationText = it.d, albumName = it.al)
         val here = list.filter { File(it.file).isFile }
@@ -56,14 +65,15 @@ object Downloads {
     }
 
     fun start() {
-        publish()
+        // Entries whose file was deleted by hand drop out of the list instead of showing as broken rows.
+        update { l -> l.filter { File(it.file).isFile } }
         repeat(3) { scope.launch { for ((song, folder) in queue) run(song, folder) } }
     }
 
     /** Queues [song]; [folder] files it under that playlist or album's own folder. */
     fun download(song: Song, folder: String? = null) {
         if (has(song.videoId) || song.videoId in active.value) return
-        active.value = active.value + (song.videoId to 0f)
+        active.update { it + (song.videoId to 0f) }
         queue.trySend(song to folder)
     }
 
@@ -75,16 +85,15 @@ object Downloads {
     }
 
     fun delete(id: String) {
-        val all = entries()
-        all.filter { it.id == id }.forEach { File(it.file).delete(); it.cover?.let { c -> File(c).delete() } }
-        write(all.filter { it.id != id })
+        entries().filter { it.id == id }.forEach { File(it.file).delete(); it.cover?.let { c -> File(c).delete() } }
+        update { l -> l.filter { it.id != id } }
     }
 
     private fun clean(s: String) = s.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().trim('.').take(90).ifBlank { "Song" }
 
     private suspend fun run(song: Song, folder: String?) {
         kotlinx.coroutines.withTimeoutOrNull(12 * 60_000L) { runOne(song, folder) }
-            ?: run { active.value = active.value - song.videoId; Playlists.say("Timed out downloading “${song.title}”") }
+            ?: run { active.update { it - song.videoId }; Playlists.say("Timed out downloading “${song.title}”") }
     }
 
     private suspend fun runOne(song: Song, folder: String?) {
@@ -97,21 +106,7 @@ object Downloads {
                 saved.copyTo(part, overwrite = true)
             } else {
                 val stream = kotlinx.coroutines.withTimeoutOrNull(90_000) { Player.streamFor(song.videoId) } ?: error("no stream in time")
-                fun req(from: Long, to: Long) = Request.Builder().url(stream.url).apply { stream.headers.forEach { (k, v) -> header(k, v) } }.header("Range", "bytes=$from-$to").build()
-                var pos = 0L
-                var total = -1L
-                part.outputStream().use { out ->
-                    while (total < 0 || pos < total) {
-                        Http.client.newCall(req(pos, pos + 1_048_575)).execute().use { r ->
-                            if (!r.isSuccessful) error("HTTP ${r.code}")
-                            if (total < 0) total = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull() ?: error("no length")
-                            val b = r.body!!.bytes()
-                            if (b.isEmpty()) error("empty")
-                            out.write(b); pos += b.size
-                            active.value = active.value + (song.videoId to (pos.toFloat() / total).coerceIn(0f, 1f))
-                        }
-                    }
-                }
+                com.samusic.desktop.play.Fetch.toFile(stream.url, stream.headers, part) { f -> active.update { it + (song.videoId to f) } }
             }
             part.renameTo(dest)
             val cover = song.thumbnailUrl?.let { u ->
@@ -121,12 +116,15 @@ object Downloads {
                     f.path.takeIf { f.exists() }
                 }.getOrNull()
             }
-            write(entries().filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, dest.path, cover, folder))
+            update { l -> l.filter { it.id != song.videoId } + Entry(song.videoId, song.title, song.artist, song.albumName, song.durationText, dest.path, cover, folder) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            part.delete()
+            throw e
         } catch (e: Exception) {
             part.delete()
-            Playlists.say("Couldn't download “${song.title}”")
+            Playlists.say("Couldn't download “${song.title}”" + (e.message?.takeIf { it.isNotBlank() }?.let { " — ${it.take(80)}" } ?: ""))
         } finally {
-            active.value = active.value - song.videoId
+            active.update { it - song.videoId }
         }
     }
 }

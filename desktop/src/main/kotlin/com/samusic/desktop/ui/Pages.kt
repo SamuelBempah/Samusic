@@ -56,22 +56,24 @@ import com.samusic.desktop.play.Player
 
 private val pad = PaddingValues(start = 36.dp, end = 36.dp, top = 12.dp, bottom = 150.dp)
 
+/** One numbered row of a song list; lists are lazy, so a 300-song playlist only builds what is on screen. */
 @Composable
-private fun SongList(songs: List<Song>, numbered: Boolean = true) {
+private fun SongItem(songs: List<Song>, i: Int, numbered: Boolean = true) {
+    val s = songs[i]
     val cur by Player.current.collectAsState()
     val liked by Library.liked.songs.collectAsState()
-    Column(Modifier.fillMaxWidth()) {
-        songs.forEachIndexed { i, s ->
-            Appear(i.coerceAtMost(10)) { SongRow(
-                s, if (numbered) i else null, playing = cur?.videoId == s.videoId,
-                liked = liked.any { it.videoId == s.videoId },
-                onPlay = { Player.playQueue(songs, i) },
-                onLike = { toggleLike(s) },
-                onPlayNext = { Player.playNext(s) },
-                onQueue = { Player.enqueue(s) },
-            ) }
-        }
-    }
+    SongRow(
+        s, if (numbered) i else null, playing = cur?.videoId == s.videoId,
+        liked = liked.any { it.videoId == s.videoId },
+        onPlay = { Player.playQueue(songs, i) },
+        onLike = { toggleLike(s) },
+        onPlayNext = { Player.playNext(s) },
+        onQueue = { Player.enqueue(s) },
+    )
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.songItems(songs: List<Song>, numbered: Boolean = true) {
+    itemsIndexed(songs, key = { i, s -> "$i:${s.videoId}" }) { i, _ -> SongItem(songs, i, numbered) }
 }
 
 @Composable
@@ -81,12 +83,20 @@ fun SearchPage(initial: String) {
     var results by remember { mutableStateOf<List<SearchResult>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var submitted by remember { mutableStateOf(initial) }
+    var attempt by remember { mutableStateOf(0) }
     val focus = remember { FocusRequester() }
+    var past by remember { mutableStateOf(com.samusic.desktop.data.Prefs.str("searches", "").split('\n').filter { it.isNotBlank() }) }
+    fun noteSearch(q: String) {
+        past = (listOf(q) + past.filter { !it.equals(q, true) }).take(10)
+        com.samusic.desktop.data.Prefs.setStr("searches", past.joinToString("\n"))
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(submitted, filter) {
+    // Search as you type, a beat after you stop; Enter searches at once.
+    LaunchedEffect(text) { if (text.trim().length >= 2 && text.trim() != submitted) { kotlinx.coroutines.delay(450); submitted = text.trim() } }
+    LaunchedEffect(submitted, filter, attempt) {
         if (submitted.isBlank()) { results = null; return@LaunchedEffect }
         results = null; error = null
-        Feed.search(submitted, filter).fold({ results = it }, { error = it.message ?: "Search failed"; results = emptyList() })
+        Feed.search(submitted, filter).fold({ results = it; if (it.isNotEmpty()) noteSearch(submitted) }, { error = it.message ?: "Search failed"; results = emptyList() })
     }
     SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
@@ -114,9 +124,19 @@ fun SearchPage(initial: String) {
         }
         val r = results
         when {
-            submitted.isBlank() -> item { Hint("Type something and press Enter.") }
+            submitted.isBlank() -> item {
+                if (past.isEmpty()) Hint("Type something and press Enter.") else Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
+                        Text("Recent searches", style = MaterialTheme.typography.titleMedium, color = Ink.Muted, modifier = Modifier.weight(1f))
+                        Pill("Clear", { past = emptyList(); com.samusic.desktop.data.Prefs.setStr("searches", "") })
+                    }
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        past.forEach { q -> Chip(q, false) { text = q; submitted = q } }
+                    }
+                }
+            }
             r == null -> item { Loading() }
-            r.isEmpty() -> item { Problem(error ?: "No results for “$submitted”") { submitted = "$submitted " .trim() ; filter = filter } }
+            r.isEmpty() -> item { Problem(error ?: "No results for “$submitted”") { attempt++ } }
             else -> items(r) { row ->
                 when (row) {
                     is SearchResult.TopTrack -> TrackLine(row.song)
@@ -152,7 +172,7 @@ private fun BrowseLine(title: String, sub: String, img: String?, onClick: () -> 
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (hovered) Ink.Text.copy(alpha = 0.06f) else androidx.compose.ui.graphics.Color.Transparent).padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(img, Modifier.size(44.dp), radius = 8.dp)
+            Cover(img, Modifier.size(44.dp), radius = 8.dp, px = 120)
             Column(Modifier.padding(start = 14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1)
@@ -167,7 +187,9 @@ fun DetailPage(route: Route.Detail) {
     var shelves by remember(route) { mutableStateOf<List<HomeShelf>>(emptyList()) }
     var about by remember(route) { mutableStateOf<String?>(null) }
     var err by remember(route) { mutableStateOf<String?>(null) }
-    LaunchedEffect(route) {
+    var attempt by remember(route) { mutableStateOf(0) }
+    LaunchedEffect(route, attempt) {
+        err = null
         if (route.type == BrowseType.ARTIST) {
             Feed.artist(route.browseId).fold(
                 { songs = it.songs; shelves = it.sections; about = it.description },
@@ -180,7 +202,7 @@ fun DetailPage(route: Route.Detail) {
     SmoothColumn(Modifier.fillMaxSize(), contentPadding = pad) {
         item {
             Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), verticalAlignment = Alignment.Bottom) {
-                Cover(route.cover, Modifier.size(220.dp), radius = if (route.type == BrowseType.ARTIST) 200.dp else 18.dp)
+                Cover(route.cover, Modifier.size(220.dp), radius = if (route.type == BrowseType.ARTIST) 200.dp else 18.dp, px = 480)
                 Column(Modifier.padding(start = 28.dp)) {
                     Text(route.type.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelLarge, color = Ink.Ember)
                     Text(route.title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2)
@@ -215,8 +237,8 @@ fun DetailPage(route: Route.Detail) {
         val s = songs
         when {
             s == null -> item { Loading() }
-            s.isEmpty() -> item { Problem(err ?: "Nothing to show") { Nav.back() } }
-            else -> item { SongList(s) }
+            s.isEmpty() -> item { Problem(err ?: "Nothing to show") { songs = null; attempt++ } }
+            else -> songItems(s)
         }
         about?.takeIf { it.isNotBlank() }?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 28.dp)) } }
         items(shelves) { Box(Modifier.padding(top = 28.dp)) { Shelf(it) } }
@@ -248,7 +270,7 @@ fun LibraryPage(tab: Int) {
             val shelves = lib?.shelves.orEmpty()
             if (shelves.isEmpty()) item { Hint("Loading your library…") } else items(shelves) { Shelf(it) }
         } else if (list.isEmpty()) item { Hint(if (t == 0) "Tap the heart on a song and it lands here." else if (t == 1) "Songs you play show up here." else "Nothing here yet.") }
-        else item { SongList(list) }
+        else songItems(list)
     }
 }
 

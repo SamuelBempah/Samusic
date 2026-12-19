@@ -88,25 +88,28 @@ private fun greeting(): String = when (LocalTime.now().hour) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomePage() {
-    var shelves by remember { mutableStateOf<List<HomeShelf>?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var token by remember { mutableStateOf<String?>(null) }
+    // Home is remembered for ten minutes, so coming back to it is instant and nothing reloads under you.
+    val sess by Feed.session.collectAsState()
+    val cached = remember(sess) { Feed.peek<com.samusic.app.data.model.HomeFeed>(Feed.HOME) }
+    var shelves by remember(sess) { mutableStateOf(cached?.shelves) }
+    var error by remember(sess) { mutableStateOf<String?>(null) }
+    var token by remember(sess) { mutableStateOf(cached?.continuation) }
     var loadingMore by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val recent by Library.recent.songs.collectAsState()
     val state = rememberLazyListState()
 
-    fun load() {
+    fun load(force: Boolean) {
         error = null
-        shelves = null
+        if (shelves.isNullOrEmpty()) shelves = null
         scope.launch {
-            Feed.home().fold(
+            Feed.home(force).fold(
                 onSuccess = { shelves = it.shelves; token = it.continuation },
-                onFailure = { error = it.message ?: "Couldn't load" ; shelves = emptyList() },
+                onFailure = { if (shelves == null) { error = it.message ?: "Couldn't load"; shelves = emptyList() } },
             )
         }
     }
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(sess) { load(force = false) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = state, modifier = Modifier.fillMaxSize().smoothWheel(state), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 36.dp, end = 36.dp, top = 8.dp, bottom = 150.dp)) {
@@ -116,8 +119,8 @@ fun HomePage() {
             val list = shelves
             when {
                 list == null -> item { Loading() }
-                list.isEmpty() -> item { Problem(error ?: "Nothing here yet", ::load) }
-                else -> itemsIndexed(list, key = { _, it -> it.title + it.items.size }) { i, sh -> Appear(i) { Shelf(sh) } }
+                list.isEmpty() -> item { Problem(error ?: "Nothing here yet") { load(force = true) } }
+                else -> itemsIndexed(list, key = { i, it -> "$i:${it.title}" }) { i, sh -> Appear(i) { Shelf(sh) } }
             }
             if (token != null && shelves?.isNotEmpty() == true) item(key = "more") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
@@ -177,7 +180,7 @@ private fun JumpBack(song: Song, modifier: Modifier) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (hovered) Ink.Raised else Ink.Surface),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(song.thumbnailUrl, Modifier.size(52.dp), radius = 0.dp)
+            Cover(song.thumbnailUrl, Modifier.size(52.dp), radius = 0.dp, px = 160)
             Text(
                 song.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
@@ -210,7 +213,7 @@ fun Shelf(shelf: HomeShelf) {
             }
         } else {
             LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                items(shelf.items, key = { (it.videoId ?: it.browseId ?: it.title) + it.subtitle }) { Card(it, wide = shelf.layout == ShelfLayout.VIDEO) }
+                itemsIndexed(shelf.items, key = { i, it -> "$i:${it.videoId ?: it.browseId ?: it.title}" }) { _, it -> Card(it, wide = shelf.layout == ShelfLayout.VIDEO) }
             }
         }
     }
@@ -223,7 +226,7 @@ private fun QuickRow(item: ShelfItem) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (hovered) Ink.Text.copy(alpha = 0.07f) else Color.Transparent).padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(item.thumbnailUrl, Modifier.size(46.dp), radius = 8.dp)
+            Cover(item.thumbnailUrl, Modifier.size(46.dp), radius = 8.dp, px = 120)
             Column(Modifier.padding(start = 12.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -113,3 +113,7 @@ object Library {
     val liked = SongList("liked")
     val recent = SongList("recent", max = 100)
 }
+
+/** Songs to and from a string, for keeping the queue between runs. */
+fun encodeSongs(list: List<Song>): String = lenient.encodeToString(list.map { it.stored() })
+fun decodeSongs(text: String): List<Song> = runCatching { lenient.decodeFromString<List<Stored>>(text).map { it.song() } }.getOrDefault(emptyList())

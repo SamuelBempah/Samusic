@@ -16,12 +16,41 @@ import com.samusic.app.data.model.Song
 object Feed {
     @Volatile var demo = false
 
+    private class Hit(val at: Long, val value: Any)
+    private val memo = java.util.concurrent.ConcurrentHashMap<String, Hit>()
+
+    /** Bumped whenever the signed-in profile changes: pages built for the old one are rebuilt. */
+    val session = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Forgets every remembered page (a sign-in, sign-out or profile switch makes them someone else's). */
+    fun forgetAll() { memo.clear(); session.value = session.value + 1 }
+
+    /** What was loaded for [key] last, however old, or null. */
+    @Suppress("UNCHECKED_CAST")
+    fun <T> peek(key: String): T? = memo[key]?.value as T?
+
+    fun age(key: String): Long = memo[key]?.let { System.currentTimeMillis() - it.at } ?: Long.MAX_VALUE
+
+    /** Loads through [load] unless [key] was loaded less than [ttlMs] ago; only successes are kept. */
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun <T : Any> remembered(key: String, ttlMs: Long, load: suspend () -> Result<T>): Result<T> {
+        memo[key]?.takeIf { System.currentTimeMillis() - it.at < ttlMs }?.let { return Result.success(it.value as T) }
+        return load().onSuccess { memo[key] = Hit(System.currentTimeMillis(), it) }
+    }
+
+
     fun ShelfItem.asSong() = videoId?.let {
         Song(videoId = it, title = title, artist = subtitle, thumbnailUrl = thumbnailUrl, isVideo = isVideo)
     }
 
-    suspend fun home(): Result<HomeFeed> =
-        if (demo) Result.success(HomeFeed(demoShelves(), null)) else YtMusicRepository.home()
+    const val HOME = "home"
+
+    /** The first page of Home; [force] skips the remembered copy. */
+    suspend fun home(force: Boolean = false): Result<HomeFeed> {
+        if (demo) return Result.success(HomeFeed(demoShelves(), null))
+        if (force) memo.remove(HOME)
+        return remembered(HOME, 10 * 60_000L) { YtMusicRepository.home().mapCatching { f -> if (f.shelves.isEmpty()) error("Home came back empty") else f } }
+    }
 
     suspend fun moreHome(token: String): Result<HomeFeed> =
         if (demo) Result.success(HomeFeed(emptyList(), null)) else YtMusicRepository.moreHome(token)
@@ -31,21 +60,21 @@ object Feed {
             demoShelves().first().items.take(4).map {
                 SearchResult.Browse(BrowseItem("demo:${it.title}", it.title, it.subtitle, it.thumbnailUrl, BrowseType.ALBUM))
             })
-        else YtMusicRepository.searchPage(query, filter).map { it.rows }
+        else remembered("search:${filter.name}:${query.lowercase()}", 5 * 60_000L) { YtMusicRepository.searchPage(query, filter).map { it.rows } }
 
     suspend fun songsOf(browseId: String): Result<List<Song>> =
-        if (demo) Result.success(demoSongs(14)) else YtMusicRepository.browseSongs(browseId).map { it.songs }
+        if (demo) Result.success(demoSongs(14)) else remembered("songs:$browseId", 10 * 60_000L) { YtMusicRepository.browseSongs(browseId).map { it.songs } }
 
     suspend fun artist(browseId: String): Result<ArtistPage> =
         if (demo) Result.success(ArtistPage(demoSongs(8), null, demoShelves().take(2), null, "Demo Artist", "An artist.", "1.2M subscribers", "3.4M monthly listeners"))
-        else YtMusicRepository.artistPage(browseId)
+        else remembered("artist:$browseId", 10 * 60_000L) { YtMusicRepository.artistPage(browseId) }
 
     suspend fun moods(): Result<List<com.samusic.app.data.model.MoodGenreSection>> =
         if (demo) Result.success(listOf(com.samusic.app.data.model.MoodGenreSection("Moods", listOf("Chill", "Workout", "Focus", "Party", "Sleep", "Romance").mapIndexed { i, t -> com.samusic.app.data.model.MoodGenre(t, "m$i", null) })))
-        else YtMusicRepository.moodAndGenres()
+        else remembered("moods", 60 * 60_000L) { YtMusicRepository.moodAndGenres() }
 
     suspend fun moodShelves(browseId: String, params: String?): Result<List<HomeShelf>> =
-        if (demo) Result.success(demoShelves()) else YtMusicRepository.moodGenreShelves(browseId, params)
+        if (demo) Result.success(demoShelves()) else remembered("mood:$browseId:$params", 10 * 60_000L) { YtMusicRepository.moodGenreShelves(browseId, params) }
 
     // ---- sample data ----------------------------------------------------
 
