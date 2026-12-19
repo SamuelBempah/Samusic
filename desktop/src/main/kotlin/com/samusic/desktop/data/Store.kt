@@ -90,7 +90,8 @@ object Settings {
     val nightTint = flow("nightTint", false)
     val breakReminder = flow("breakReminder", false)
     val streakFreeze = flow("streakFreeze", true)
-    val volume = MutableStateFlow(values["volume"]?.jsonPrimitive?.floatOrNull ?: 0.8f)
+    val loudBoost = flow("loudBoost", true)
+    val volume = MutableStateFlow(values["volume"]?.jsonPrimitive?.floatOrNull ?: 1f)
 
     fun set(flow: MutableStateFlow<Boolean>, key: String, value: Boolean) {
         flow.value = value

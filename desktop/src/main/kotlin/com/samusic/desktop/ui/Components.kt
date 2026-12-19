@@ -90,6 +90,14 @@ fun hoverState(): Pair<MutableInteractionSource, Boolean> {
     return source to hovered
 }
 
+/** Looks the song's audio up once the pointer has rested on it for a moment, so a click starts it at once. */
+@Composable
+fun WarmOnHover(hovered: Boolean, videoId: String?) {
+    LaunchedEffect(hovered, videoId) {
+        if (hovered && videoId != null) { kotlinx.coroutines.delay(150); com.samusic.desktop.play.Player.warm(videoId) }
+    }
+}
+
 /** A clickable surface that lifts a little under the pointer. */
 @Composable
 fun Lift(
@@ -216,6 +224,7 @@ fun SongRow(
 private fun SongRowBody(song: Song, index: Int?, playing: Boolean, liked: Boolean, onPlay: () -> Unit, onLike: () -> Unit, onPlayNext: () -> Unit, onQueue: () -> Unit, modifier: Modifier) {
     val play by androidx.compose.runtime.rememberUpdatedState(onPlay)
     val (source, hovered) = hoverState()
+    WarmOnHover(hovered, song.videoId)
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier

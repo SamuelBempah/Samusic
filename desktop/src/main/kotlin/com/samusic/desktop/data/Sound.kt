@@ -17,7 +17,10 @@ object Sound {
     val bands = MutableStateFlow(Prefs.str("eq", "").split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 10 } ?: List(10) { 0.0 })
     val speed = MutableStateFlow(Prefs.str("speed", "1.0").toDoubleOrNull() ?: 1.0)
 
-    fun apply() { Player.setBands(bands.value); Player.setSpeed(speed.value) }
+    fun apply() { Player.setBands(bands.value); Player.setSpeed(speed.value); applyBoost() }
+
+    /** Louder by 6 dB when the setting is on: for earbuds and quiet laptops. */
+    fun applyBoost() = Player.setBoost(if (Settings.loudBoost.value) 6.0 else 0.0)
 
     fun setBand(i: Int, v: Double) { bands.value = bands.value.toMutableList().also { it[i] = v }; Prefs.setStr("eq", bands.value.joinToString(",")); Player.setBands(bands.value) }
     fun preset(g: List<Double>) { bands.value = g; Prefs.setStr("eq", g.joinToString(",")); Player.setBands(g) }

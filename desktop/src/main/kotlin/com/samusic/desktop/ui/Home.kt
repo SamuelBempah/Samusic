@@ -222,6 +222,7 @@ fun Shelf(shelf: HomeShelf) {
 @Composable
 private fun QuickRow(item: ShelfItem) {
     Lift(Modifier.fillMaxWidth(), onClick = { openItem(item) }, amount = 1.0f) { hovered ->
+        WarmOnHover(hovered, item.videoId)
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (hovered) Ink.Text.copy(alpha = 0.07f) else Color.Transparent).padding(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -241,6 +242,7 @@ fun Card(item: ShelfItem, wide: Boolean = false, size: androidx.compose.ui.unit.
     val height = if (wide) size * 0.96f else size
     val artist = item.browseId?.startsWith("UC") == true
     Lift(Modifier.width(width), onClick = { openItem(item) }) { hovered ->
+        WarmOnHover(hovered, item.videoId)
         Column {
             Box {
                 Cover(item.thumbnailUrl, Modifier.width(width).height(height), radius = if (artist) 200.dp else 14.dp)

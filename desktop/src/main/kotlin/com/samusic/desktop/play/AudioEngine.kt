@@ -15,6 +15,7 @@ class AudioEngine(
     private var volumeLevel = 0.8
     private var speed = 1.0
     private val gains = DoubleArray(10)
+    private var boostDb = 0.0
 
     private val _position = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _position.asStateFlow()
@@ -75,10 +76,14 @@ class AudioEngine(
         runCatching {
             p.rate = speed
             val eq = p.audioEqualizer
-            eq.isEnabled = gains.any { it != 0.0 }
-            eq.bands.forEachIndexed { i, b -> if (i < gains.size) b.gain = gains[i] }
+            // JavaFX's volume stops at 100%, so extra loudness comes from lifting every equalizer band together.
+            eq.isEnabled = boostDb > 0.0 || gains.any { it != 0.0 }
+            eq.bands.forEachIndexed { i, b -> if (i < gains.size) b.gain = (gains[i] + boostDb).coerceIn(-24.0, 12.0) }
         }
     }
+
+    /** Extra loudness in dB on top of full volume (0 = off). */
+    fun setBoost(db: Double) { boostDb = db.coerceIn(0.0, 12.0); Fx.run { player?.let(::applySound) } }
 
     fun setSpeed(r: Double) { speed = r.coerceIn(0.5, 2.0); Fx.run { player?.let(::applySound) } }
 

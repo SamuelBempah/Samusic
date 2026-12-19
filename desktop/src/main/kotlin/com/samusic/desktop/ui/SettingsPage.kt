@@ -57,6 +57,7 @@ fun SettingsPage() {
             Switch2("Animated canvas", "Use looping canvas art when a song has one", Settings.animatedCanvas, "animatedCanvas")
         } }
         item { Group("Listening") {
+            Switch2("Extra loud", "Adds 6 dB of loudness, for earbuds and quiet speakers (turn off if loud songs sound harsh)", Settings.loudBoost, "loudBoost") { com.samusic.desktop.data.Sound.applyBoost() }
             Switch2("Autoplay", "Keep playing similar songs when the queue ends", Settings.autoplay, "autoplay")
             Switch2("Track change banner", "A pill drops from the top whenever the song changes", Settings.trackBanner, "trackBanner")
             Switch2("Break reminder", "A gentle nudge after two hours of listening without a pause", Settings.breakReminder, "breakReminder")

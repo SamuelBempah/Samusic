@@ -64,6 +64,7 @@ object Player {
     }
 
     fun setSpeed(r: Double) = engine.setSpeed(r)
+    fun setBoost(db: Double) = engine.setBoost(db)
     fun setBands(g: List<Double>) = engine.setBands(g)
 
     fun setVolume(level: Float) {
@@ -105,6 +106,7 @@ object Player {
      * advance — if it really is down, the lookup fails and says so.
      */
     private suspend fun open(song: Song, fresh: Boolean, startMs: Long = 0L) {
+        val began = System.currentTimeMillis()
         try {
             val downloaded = com.samusic.desktop.data.Downloads.file(song.videoId)
             if (downloaded != null || Stash.has(song.videoId)) {
@@ -117,6 +119,7 @@ object Player {
                 ?: error(if (Stash.offline.value) "No connection" else "YouTube took too long to answer")
             if (_current.value?.videoId != song.videoId) return
             _loading.value = false
+            PlayLog.add("${song.videoId} stream ready ${System.currentTimeMillis() - began} ms after tap")
             if (fresh) {
                 // The streaming route stumbled once; take the song whole to disk and play that, which can't stall.
                 val tmp = java.io.File(com.samusic.desktop.AppDirs.cache, "play-${song.videoId}.m4a")
@@ -181,19 +184,31 @@ object Player {
         val walk = pending.getOrPut(videoId) {
             scope.async {
                 try {
-                    // Fast route first: one lookup, no extra proof reads, so audio starts in a second or two.
-                    // The careful route (every client proven with a real read, then a page-scrape fallback)
-                    // is for when that fails, and for the retry after a song stumbles.
-                    val quick = if (robust) null else runCatching {
-                        kotlinx.coroutines.withTimeoutOrNull(8_000) {
-                            com.samusic.app.data.innertube.InnerTubeXResolver.extract(videoId, maxKbps = 256, requireM4a = true)
-                        }
-                    }.getOrNull()
-                    if (quick != null) Resolved(quick.url, quick.headers)
-                    else {
+                    val t0 = System.currentTimeMillis()
+                    suspend fun careful(): Resolved {
                         val s = com.samusic.app.data.innertube.StreamResolver.resolveForDownload(videoId, maxKbps = 256, requireM4a = true)
-                        Resolved(s.url, com.samusic.app.data.innertube.StreamResolver.mediaHeadersFor(s.url))
+                        return Resolved(s.url, com.samusic.app.data.innertube.StreamResolver.mediaHeadersFor(s.url))
                     }
+                    suspend fun quick(): Resolved? = runCatching {
+                        com.samusic.app.data.innertube.InnerTubeXResolver.extract(videoId, maxKbps = 256, requireM4a = true)
+                    }.getOrNull()?.let { Resolved(it.url, it.headers) }
+                    val got = if (robust) {
+                        careful().also { PlayLog.add("$videoId careful lookup ${System.currentTimeMillis() - t0} ms") }
+                    } else kotlinx.coroutines.coroutineScope {
+                        // The quick lookup (one ask) and the careful one (every client proven, then a page scrape)
+                        // run as a race: the careful one only starts if the quick one hasn't answered in 2.5 s.
+                        val fast = async { quick() }
+                        val slow = async { kotlinx.coroutines.delay(2_500); careful() }
+                        val first = kotlinx.coroutines.selects.select<Resolved?> {
+                            fast.onAwait { it }
+                            slow.onAwait { it }
+                        }
+                        val won = first ?: runCatching { if (fast.isCompleted) slow.await() else fast.await() ?: slow.await() }.getOrThrow()
+                        fast.cancel(); slow.cancel()
+                        PlayLog.add("$videoId lookup ${System.currentTimeMillis() - t0} ms (${if (first != null && fast.isCompleted && !fast.isCancelled) "quick" else "careful"})")
+                        won
+                    }
+                    got
                 } finally {
                     pending.remove(videoId)
                 }
@@ -209,10 +224,18 @@ object Player {
 
     fun forget(videoId: String) { synchronized(streams) { streams.remove(videoId) } }
 
-    /** Opens the next song's stream address ahead of time, so the change is instant. */
+    /** Looks a song's stream address up ahead of time (a hover, the queue): pressing play is then instant. */
+    fun warm(videoId: String) {
+        if (videoId.startsWith("demo") || Stash.has(videoId) || com.samusic.desktop.data.Downloads.has(videoId)) return
+        scope.launch { runCatching { resolve(videoId) } }
+    }
+
+    /** Opens the next songs' stream addresses ahead of time, so the change is instant. */
     private fun prefetchNext() {
-        val next = peekNext() ?: return
-        scope.launch { runCatching { resolve(next.videoId) } }
+        peekNext()?.let { warm(it.videoId) }
+        val q = _queue.value
+        val i = _index.value
+        if (!_shuffle.value) q.getOrNull(i + 2)?.let { warm(it.videoId) }
     }
 
     private fun peekNext(): Song? {
