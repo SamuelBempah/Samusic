@@ -3,6 +3,7 @@ package com.samusic.desktop.play
 import com.samusic.app.data.Http
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -46,6 +47,8 @@ object StreamProxy {
 
     private fun probeLength(src: Source): Long {
         if (src.length > 0) return src.length
+        // The signed address already says how long the file is; no need for a round trip to ask.
+        src.url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull()?.takeIf { it > 0 }?.let { src.length = it; return it }
         Http.client.newCall(request(src, 0, 0)).execute().use { r ->
             val total = r.header("Content-Range")?.substringAfter('/')?.toLongOrNull()
             src.length = total ?: r.header("Content-Length")?.toLongOrNull() ?: -1L

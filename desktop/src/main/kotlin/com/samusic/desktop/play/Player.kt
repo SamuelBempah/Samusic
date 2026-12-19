@@ -94,6 +94,7 @@ object Player {
         Stash.note(song)
         loadJob?.cancel()
         loadJob = scope.launch { open(song, fresh = false) }
+        prefetchNext()
     }
 
     /** Whether the current song has already been given its second chance. */
@@ -112,7 +113,7 @@ object Player {
                 return
             }
             if (fresh) forget(song.videoId)
-            val stream = kotlinx.coroutines.withTimeoutOrNull(60_000) { resolve(song.videoId) }
+            val stream = kotlinx.coroutines.withTimeoutOrNull(60_000) { resolve(song.videoId, robust = fresh) }
                 ?: error(if (Stash.offline.value) "No connection" else "YouTube took too long to answer")
             if (_current.value?.videoId != song.videoId) return
             _loading.value = false
@@ -173,15 +174,26 @@ object Player {
      * uses for downloads: several YouTube clients, each proven with a real read, then a page-scrape
      * fallback. Two callers asking for one song share one walk.
      */
-    private suspend fun resolve(videoId: String): Resolved {
+    private suspend fun resolve(videoId: String, robust: Boolean = false): Resolved {
         synchronized(streams) {
             streams[videoId]?.takeIf { System.currentTimeMillis() - it.second < 1_800_000 }?.let { return it.first }
         }
         val walk = pending.getOrPut(videoId) {
             scope.async {
                 try {
-                    val s = com.samusic.app.data.innertube.StreamResolver.resolveForDownload(videoId, maxKbps = 256, requireM4a = true)
-                    Resolved(s.url, com.samusic.app.data.innertube.StreamResolver.mediaHeadersFor(s.url))
+                    // Fast route first: one lookup, no extra proof reads, so audio starts in a second or two.
+                    // The careful route (every client proven with a real read, then a page-scrape fallback)
+                    // is for when that fails, and for the retry after a song stumbles.
+                    val quick = if (robust) null else runCatching {
+                        kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                            com.samusic.app.data.innertube.InnerTubeXResolver.extract(videoId, maxKbps = 256, requireM4a = true)
+                        }
+                    }.getOrNull()
+                    if (quick != null) Resolved(quick.url, quick.headers)
+                    else {
+                        val s = com.samusic.app.data.innertube.StreamResolver.resolveForDownload(videoId, maxKbps = 256, requireM4a = true)
+                        Resolved(s.url, com.samusic.app.data.innertube.StreamResolver.mediaHeadersFor(s.url))
+                    }
                 } finally {
                     pending.remove(videoId)
                 }
